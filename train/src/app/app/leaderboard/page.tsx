@@ -35,7 +35,15 @@ export default async function LeaderboardPage() {
       <PageHeader
         eyebrow="Iron Miles"
         title="Forge Score"
-        lead="A score built on turning up, not on going furthest."
+        lead={
+          <>
+            Points for turning up — sessions done, check-ins sent, full weeks — never for going furthest or
+            fastest.{' '}
+            <a href="#how-points" className="text-mint underline-offset-4 hover:underline">
+              How points are earned
+            </a>
+          </>
+        }
       />
 
       <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -70,7 +78,7 @@ export default async function LeaderboardPage() {
         />
       </div>
 
-      <section className="mt-12">
+      <section id="how-points" className="mt-12 scroll-mt-24">
         <Panel className="p-6 sm:p-8">
           <PanelHeader
             label="How points are earned"

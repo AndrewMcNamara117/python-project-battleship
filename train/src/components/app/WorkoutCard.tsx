@@ -1,6 +1,7 @@
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Panel } from '@/components/ui/Panel';
 import { formatDistance, formatMinutes, formatPaceRange } from '@/lib/domain/dates';
+import { effortLabel, zoneLabel } from '@/lib/domain/plain';
 import { INTENSITY_LABELS, WORKOUT_TYPE_LABELS, type ScheduledWorkout, type Units } from '@/lib/domain/types';
 
 export function statusTone(status: ScheduledWorkout['status']): BadgeTone {
@@ -32,8 +33,10 @@ export function WorkoutCard({
   units = 'metric',
   children,
   compact = false,
+  maxHr,
 }: {
   workout: ScheduledWorkout;
+  maxHr?: number | null;
   units?: Units;
   children?: React.ReactNode;
   compact?: boolean;
@@ -64,8 +67,8 @@ export function WorkoutCard({
             <Metric label="Duration" value={formatMinutes(workout.durationMinutes)} />
           )}
           {workout.paceRange && <Metric label="Pace" value={formatPaceRange(workout.paceRange, units)} />}
-          {workout.hrZone != null && <Metric label="HR zone" value={`Zone ${workout.hrZone}`} />}
-          {workout.rpeTarget != null && <Metric label="RPE target" value={String(workout.rpeTarget)} />}
+          {workout.hrZone != null && <Metric label="Heart rate" value={zoneLabel(workout.hrZone, maxHr)} />}
+          {workout.rpeTarget != null && <Metric label="Effort" value={effortLabel(workout.rpeTarget)} />}
         </dl>
       )}
 

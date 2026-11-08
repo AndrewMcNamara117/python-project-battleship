@@ -1,6 +1,7 @@
 import { Panel } from '@/components/ui/Panel';
 import { formatDistance, formatMinutes, formatPace } from '@/lib/domain/dates';
 import type { CompletedWorkout, ScheduledWorkout, Units } from '@/lib/domain/types';
+import { effortLabel } from '@/lib/domain/plain';
 
 /**
  * COMPLETED SUMMARY — what actually happened.
@@ -48,7 +49,7 @@ export function CompletedSummary({
         {logged.averageHeartRate != null && (
           <Figure label="Average HR" value={`${logged.averageHeartRate} bpm`} />
         )}
-        {logged.rpe != null && <Figure label="Effort" value={`RPE ${logged.rpe}`} />}
+        {logged.rpe != null && <Figure label="Effort" value={effortLabel(logged.rpe)} />}
         {logged.sessionRating != null && (
           <Figure label="Felt" value={`${logged.sessionRating} of 5`} />
         )}

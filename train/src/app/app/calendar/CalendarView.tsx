@@ -45,10 +45,12 @@ export function CalendarView({
   initialWorkouts,
   units,
   today,
+  maxHr,
 }: {
   initialWorkouts: ScheduledWorkout[];
   units: Units;
   today: string;
+  maxHr: number | null;
 }) {
   const [view, setView] = useState<View>('week');
   const [anchor, setAnchor] = useState(today);
@@ -201,7 +203,7 @@ export function CalendarView({
       {view === 'day' && (
         <div className="mt-7 space-y-5">
           {(byDate.get(anchor) ?? []).map((w) => (
-            <SessionCard key={w.id} workout={w} units={units} />
+            <SessionCard key={w.id} workout={w} units={units} maxHr={maxHr} />
           ))}
           {!byDate.get(anchor)?.length && (
             <Panel className="p-7">
@@ -438,7 +440,7 @@ export function CalendarView({
             }
           />
           <div className="mt-4">
-            <SessionCard workout={selectedWorkout} units={units} />
+            <SessionCard workout={selectedWorkout} units={units} maxHr={maxHr} />
           </div>
         </div>
       )}

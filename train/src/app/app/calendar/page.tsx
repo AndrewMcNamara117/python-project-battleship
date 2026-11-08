@@ -32,7 +32,7 @@ export default async function CalendarPage() {
         }
       />
       <div className="mt-7">
-        <CalendarView initialWorkouts={workouts} units={ctx.profile.units} today={ctx.today} />
+        <CalendarView initialWorkouts={workouts} units={ctx.profile.units} today={ctx.today} maxHr={ctx.profile.maxHeartRate} />
       </div>
     </AppPage>
   );

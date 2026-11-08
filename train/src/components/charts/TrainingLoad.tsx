@@ -3,6 +3,7 @@ import { ForgeLine } from '@/components/forge/ForgeLine';
 import { Panel } from '@/components/ui/Panel';
 import { addDays, formatDayMonth, startOfWeek } from '@/lib/domain/dates';
 import { TREND_LABELS, type LoadSummary } from '@/lib/domain/load';
+import { LOAD_TERMS, loadSentence } from '@/lib/domain/plain';
 
 /**
  * Fitness, fatigue and form, for a coach — or, more gently worded, for the
@@ -20,7 +21,7 @@ export function TrainingLoad({ load, audience }: { load: LoadSummary; audience: 
         <p className="mt-3 text-[13px] leading-relaxed text-ink-secondary">
           {audience === 'coach'
             ? 'Nothing scored yet. Load comes from RPE on each logged session, or from heart rate on imported runs once a max heart rate is set.'
-            : 'Add an RPE when you log a session — how hard it felt, out of ten — and your training load builds from there.'}
+            : 'When you log a session, say how hard it felt, out of ten. Your training load builds from that.'}
         </p>
       </Panel>
     );
@@ -39,15 +40,29 @@ export function TrainingLoad({ load, audience }: { load: LoadSummary; audience: 
   }
 
   const figures = [
-    { label: 'Fitness', value: Math.round(load.fitness), note: '42-day average' },
-    { label: 'Fatigue', value: Math.round(load.fatigue), note: '7-day average' },
-    { label: 'Form', value: `${load.form > 0 ? '+' : ''}${Math.round(load.form)}`, note: load.form < 0 ? 'carrying fatigue' : 'fresh' },
+    { label: 'Fitness', value: Math.round(load.fitness), note: '42-day average', term: LOAD_TERMS.fitness },
+    { label: 'Fatigue', value: Math.round(load.fatigue), note: '7-day average', term: LOAD_TERMS.fatigue },
+    { label: 'Form', value: `${load.form > 0 ? '+' : ''}${Math.round(load.form)}`, note: load.form < 0 ? 'carrying fatigue' : 'fresh', term: LOAD_TERMS.form },
     {
       label: 'Ratio',
       value: load.ratio != null ? load.ratio.toFixed(2) : '—',
       note: load.trend ? TREND_LABELS[load.trend] : 'needs four weeks',
+      term: LOAD_TERMS.ratio,
     },
   ];
+
+  const figureList = (
+    <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      {figures.map((f) => (
+        <div key={f.label}>
+          <dt className="im-micro">{f.label}</dt>
+          <dd className="im-figure mt-1.5 text-[1.5rem]">{f.value}</dd>
+          <dd className="text-[11px] text-ink-tertiary">{f.note}</dd>
+          {audience === 'athlete' && <dd className="mt-1.5 text-[11px] leading-snug text-ink-secondary">{f.term}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
 
   return (
     <Panel className="p-5 sm:p-6">
@@ -61,15 +76,20 @@ export function TrainingLoad({ load, audience }: { load: LoadSummary; audience: 
           )
         }
       />
-      <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {figures.map((f) => (
-          <div key={f.label}>
-            <dt className="im-micro">{f.label}</dt>
-            <dd className="im-figure mt-1.5 text-[1.5rem]">{f.value}</dd>
-            <dd className="text-[11px] text-ink-tertiary">{f.note}</dd>
-          </div>
-        ))}
-      </dl>
+      {audience === 'coach' ? (
+        figureList
+      ) : (
+        <>
+          {/* the athlete gets the meaning first; the four numbers are one tap away */}
+          <p className="mt-3 max-w-[60ch] text-[14px] leading-relaxed text-ink-body">{loadSentence(load)}</p>
+          <details className="group mt-3">
+            <summary className="im-micro cursor-pointer select-none text-ink-tertiary hover:text-ink-body">
+              The numbers behind this
+            </summary>
+            {figureList}
+          </details>
+        </>
+      )}
 
       <div className="mt-5">
         <ForgeLine
@@ -92,9 +112,9 @@ export function TrainingLoad({ load, audience }: { load: LoadSummary; audience: 
       </div>
 
       <p className="mt-4 text-[11px] leading-relaxed text-ink-tertiary">
-        Load is effort × minutes. {scored.rpe} of {total} sessions scored from RPE
+        Load is effort × minutes. {scored.rpe} of {total} sessions scored from {audience === 'coach' ? 'RPE' : 'how hard they felt'}
         {scored.heartRate ? `, ${scored.heartRate} estimated from heart rate` : ''}
-        {scored.unscored ? `, ${scored.unscored} not scored (no RPE${audience === 'athlete' ? ' — add one to count them' : ''})` : ''}.
+        {scored.unscored ? `, ${scored.unscored} not scored (${audience === 'athlete' ? 'no effort given — add one to count them' : 'no RPE'})` : ''}.
         {audience === 'coach' && ' The ratio bands describe a trend; they are not a diagnosis.'}
       </p>
     </Panel>

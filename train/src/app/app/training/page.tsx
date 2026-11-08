@@ -135,7 +135,7 @@ export default async function TrainingPage() {
         <div className="mt-4">
           {next ? (
             <Rise>
-              <SessionCard workout={next} units={units} size="lead">
+              <SessionCard workout={next} units={units} maxHr={ctx.profile.maxHeartRate} size="lead">
                 <div className="flex flex-wrap gap-3">
                   {next.date === ctx.today && (
                     <ButtonLink href="/app/today">Open today</ButtonLink>

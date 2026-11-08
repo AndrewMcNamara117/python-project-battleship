@@ -6,41 +6,73 @@ export interface NavItem {
   group: 'train' | 'progress' | 'club' | 'account';
 }
 
-/** Full navigation. The desktop rail shows all of it, grouped. */
-export const ATHLETE_NAV: NavItem[] = [
-  { href: '/app', label: 'Dashboard', short: 'Home', icon: 'home', group: 'train' },
-  { href: '/app/today', label: 'Today', short: 'Today', icon: 'today', group: 'train' },
-  { href: '/app/calendar', label: 'Calendar', short: 'Plan', icon: 'calendar', group: 'train' },
-  { href: '/app/training', label: 'Endurance', short: 'Run', icon: 'run', group: 'train' },
-  { href: '/app/activities', label: 'Activities', short: 'Files', icon: 'activity', group: 'train' },
-  { href: '/app/record', label: 'Record', short: 'Record', icon: 'record', group: 'train' },
-  { href: '/app/strength', label: 'Strength', short: 'Lift', icon: 'strength', group: 'train' },
-  { href: '/app/progress', label: 'Progress', short: 'Progress', icon: 'chart', group: 'progress' },
-  { href: '/app/check-in', label: 'Check-in', short: 'Check-in', icon: 'checkin', group: 'progress' },
-  { href: '/app/leaderboard', label: 'Leaderboard', short: 'Board', icon: 'board', group: 'club' },
-  { href: '/app/club', label: 'Club feed', short: 'Feed', icon: 'activity', group: 'club' },
-  { href: '/app/segments', label: 'Segments', short: 'Segments', icon: 'segment', group: 'club' },
-  { href: '/app/challenges', label: 'Challenges', short: 'Challenges', icon: 'flag', group: 'club' },
-  { href: '/app/community', label: 'Community', short: 'Club', icon: 'community', group: 'club' },
-  { href: '/app/coach', label: 'Coach', short: 'Coach', icon: 'coach', group: 'club' },
-  { href: '/app/forge', label: 'FORGE', short: 'FORGE', icon: 'forge', group: 'club' },
-  { href: '/app/profile', label: 'Profile', short: 'You', icon: 'profile', group: 'account' },
-];
+/** A page inside a section, shown as a tab along the top of the section. */
+export interface NavPage {
+  href: string;
+  label: string;
+}
+
+/** A top-level destination: one entry in the rail and the bottom bar. */
+export interface NavSection extends NavItem {
+  pages: NavPage[];
+}
 
 /**
- * Mobile bottom navigation — five destinations, no more.
- * Today first, because the whole product's promise is seeing today's session
- * in under two seconds.
+ * The athlete app, in six. It was seventeen flat entries, several of them
+ * the same idea three times (Dashboard and Today; Endurance, Activities and
+ * Record; Club feed, Community and Leaderboard). Every page is still there —
+ * each section opens on its first page and lists the rest as tabs — but a
+ * runner on day one sees six words, and the phone shows the same six.
  */
-const byHref = (href: string) => ATHLETE_NAV.find((n) => n.href === href) as NavItem;
-
-// by address rather than position, so adding a destination cannot reshuffle the phone bar
-export const MOBILE_NAV: NavItem[] = [
-  byHref('/app/today'),
-  byHref('/app/calendar'),
-  byHref('/app/progress'),
-  byHref('/app/forge'),
-  byHref('/app/profile'),
+export const ATHLETE_SECTIONS: NavSection[] = [
+  {
+    href: '/app/today', label: 'Today', short: 'Today', icon: 'today', group: 'train',
+    pages: [
+      { href: '/app/today', label: 'Today' },
+      { href: '/app', label: 'Overview' },
+      { href: '/app/coach', label: 'Coach' },
+    ],
+  },
+  {
+    href: '/app/calendar', label: 'Plan', short: 'Plan', icon: 'calendar', group: 'train',
+    pages: [
+      { href: '/app/calendar', label: 'Calendar' },
+      { href: '/app/training', label: 'Running' },
+      { href: '/app/strength', label: 'Strength' },
+    ],
+  },
+  {
+    href: '/app/activities', label: 'Runs', short: 'Runs', icon: 'run', group: 'train',
+    pages: [
+      { href: '/app/activities', label: 'My runs' },
+      { href: '/app/record', label: 'Record' },
+    ],
+  },
+  {
+    href: '/app/progress', label: 'Progress', short: 'Progress', icon: 'chart', group: 'progress',
+    pages: [
+      { href: '/app/progress', label: 'Progress' },
+      { href: '/app/check-in', label: 'Check-in' },
+      { href: '/app/forge', label: 'FORGE' },
+    ],
+  },
+  {
+    href: '/app/club', label: 'Club', short: 'Club', icon: 'community', group: 'club',
+    pages: [
+      { href: '/app/club', label: 'Feed' },
+      { href: '/app/community', label: 'Events' },
+      { href: '/app/challenges', label: 'Challenges' },
+      { href: '/app/segments', label: 'Segments' },
+      { href: '/app/leaderboard', label: 'Forge Score' },
+    ],
+  },
+  {
+    href: '/app/profile', label: 'You', short: 'You', icon: 'profile', group: 'account',
+    pages: [
+      { href: '/app/profile', label: 'Profile' },
+      { href: '/app/notifications', label: 'Notifications' },
+    ],
+  },
 ];
 
 export const NAV_GROUPS: { key: NavItem['group']; label: string }[] = [

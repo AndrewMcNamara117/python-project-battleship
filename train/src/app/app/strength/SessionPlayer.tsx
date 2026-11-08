@@ -9,6 +9,7 @@ import { Field, ScaleInput, Textarea } from '@/components/ui/Field';
 import { Panel, PanelHeader } from '@/components/ui/Panel';
 import { formatDuration } from '@/lib/domain/dates';
 import type { StrengthExercise, StrengthSetLog, StrengthTemplate } from '@/lib/domain/types';
+import { effortLabel } from '@/lib/domain/plain';
 
 interface SetKey {
   exerciseId: string;
@@ -184,7 +185,7 @@ export function SessionPlayer({
                 <Metric label="Sets" value={String(block.sets)} />
                 <Metric label="Reps" value={block.reps} />
                 {block.tempo && <Metric label="Tempo" value={block.tempo} />}
-                {block.rpeTarget != null && <Metric label="RPE" value={String(block.rpeTarget)} />}
+                {block.rpeTarget != null && <Metric label="Effort" value={effortLabel(block.rpeTarget)} />}
                 {block.restSeconds != null && <Metric label="Rest" value={`${block.restSeconds}s`} />}
               </dl>
 
@@ -251,7 +252,7 @@ export function SessionPlayer({
                             Set {i + 1} · {block.reps}
                           </span>
                           <span className="im-mono text-[12px]">
-                            {done ? `✓ RPE ${entry?.rpe ?? block.rpeTarget ?? '—'}` : 'Tap when done'}
+                            {done ? `✓ Effort ${entry?.rpe ?? block.rpeTarget ?? '—'}/10` : 'Tap when done'}
                           </span>
                         </button>
                       </li>
@@ -314,7 +315,7 @@ export function SessionPlayer({
         </Panel>
 
         <Panel className="p-6">
-          <PanelHeader label="Session RPE" />
+          <PanelHeader label="How hard was the session?" />
           <div className="mt-5">
             <ScaleInput
               value={logs.at(-1)?.rpe ?? block.rpeTarget ?? 7}

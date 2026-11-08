@@ -6,6 +6,7 @@ import { SessionGlyph } from './SessionGlyph';
 import { formatDistance, formatMinutes, formatPaceRange } from '@/lib/domain/dates';
 import { explainSession } from '@/lib/forge/assistant';
 import { WORKOUT_TYPE_LABELS, type ScheduledWorkout, type Units } from '@/lib/domain/types';
+import { effortFeel, zoneBpm, zoneFeel } from '@/lib/domain/plain';
 
 /**
  * SESSION CARD — a prescribed session, presented so the athlete can execute it.
@@ -25,9 +26,12 @@ export function SessionCard({
   children,
   size = 'default',
   className,
+  maxHr,
 }: {
   workout: ScheduledWorkout;
   units?: Units;
+  /** The athlete's measured max, to put the zone in beats per minute. */
+  maxHr?: number | null;
   /** The "why". Off in dense lists where it would repeat. */
   purpose?: boolean;
   children?: ReactNode;
@@ -86,8 +90,8 @@ export function SessionCard({
             <Metric label="Duration" value={formatMinutes(workout.durationMinutes)} />
           )}
           {workout.paceRange && <Metric label="Pace" value={formatPaceRange(workout.paceRange, units)} />}
-          {workout.hrZone != null && <Metric label="Heart rate" value={`Zone ${workout.hrZone}`} />}
-          {workout.rpeTarget != null && <Metric label="Effort" value={`RPE ${workout.rpeTarget}`} />}
+          {workout.hrZone != null && <Metric label="Heart rate" value={`Zone ${workout.hrZone}`} note={[zoneFeel(workout.hrZone), zoneBpm(workout.hrZone, maxHr)].filter(Boolean).join(' · ')} />}
+          {workout.rpeTarget != null && <Metric label="Effort" value={`${workout.rpeTarget}/10`} note={effortFeel(workout.rpeTarget)} />}
         </dl>
       )}
 
@@ -119,11 +123,12 @@ export function SessionCard({
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div>
       <dt className="im-micro">{label}</dt>
       <dd className="im-mono mt-2 text-[15px] font-extrabold text-ink">{value}</dd>
+      {note && <dd className="mt-1 text-[11px] leading-snug text-ink-tertiary">{note}</dd>}
     </div>
   );
 }

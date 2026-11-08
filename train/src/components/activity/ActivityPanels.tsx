@@ -4,6 +4,7 @@ import { SectionHeading } from '@/components/forge/AppHeader';
 import { Panel } from '@/components/ui/Panel';
 import type { Split, ZoneBand } from '@/lib/activity/analyse';
 import { zonesFromHistogram } from '@/lib/activity/analyse';
+import { zoneFeel, zoneLabel } from '@/lib/domain/plain';
 import type { Activity } from '@/lib/activity/types';
 import { formatDuration, formatPace, formatPaceRange } from '@/lib/domain/dates';
 import type { ScheduledWorkout, Units } from '@/lib/domain/types';
@@ -116,7 +117,7 @@ export function PlanVsActual({
   if (session.hrZone != null) {
     rows.push({
       label: 'Heart rate',
-      plan: `Zone ${session.hrZone}`,
+      plan: zoneLabel(session.hrZone, maxHr),
       actual: share != null ? `${Math.round(share * 100)}% in Z${session.hrZone}` : activity.avgHr ? `${activity.avgHr} bpm avg` : '—',
       delta: share == null && activity.avgHr ? (maxHr ? undefined : 'set max HR to compare zones') : undefined,
     });
@@ -296,7 +297,7 @@ export function ZonePanel({
         })}
       </ul>
       <p className="mt-4 text-[11px] text-ink-tertiary">
-        {zones.map((z) => `Z${z.zone} ${z.fromBpm}${z.toBpm ? `–${z.toBpm - 1}` : '+'}`).join(' · ')}
+        {zones.map((z) => `Z${z.zone} ${zoneFeel(z.zone)}, ${z.fromBpm}${z.toBpm ? `–${z.toBpm - 1}` : '+'}`).join(' · ')}
       </p>
     </Panel>
   );

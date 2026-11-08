@@ -96,7 +96,7 @@ export default async function TodayPage() {
 
           {lead && (
             <Rise>
-              <SessionCard workout={lead} units={units} size="lead">
+              <SessionCard workout={lead} units={units} maxHr={ctx.profile.maxHeartRate} size="lead">
                 {lead.type === 'rest' ? (
                   <p className="text-[14px] leading-relaxed text-ink-secondary">
                     Nothing to log. Rest is prescribed work — the adaptation you are training for
@@ -164,7 +164,7 @@ export default async function TodayPage() {
               <SectionHeading label="Also today" />
               {rest.map((w, i) => (
                 <Rise key={w.id} delay={80 + i * 40}>
-                  <SessionCard workout={w} units={units} purpose={false} />
+                  <SessionCard workout={w} units={units} maxHr={ctx.profile.maxHeartRate} purpose={false} />
                 </Rise>
               ))}
             </div>

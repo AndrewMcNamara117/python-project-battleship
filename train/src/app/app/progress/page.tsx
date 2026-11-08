@@ -286,7 +286,7 @@ export default async function ProgressPage() {
             <table className="w-full min-w-[720px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-hairline-strong">
-                  {['Week', 'Prescribed', 'Completed', 'Volume', 'Longest', 'Avg pace', 'Avg RPE'].map((h) => (
+                  {['Week', 'Prescribed', 'Completed', 'Volume', 'Longest', 'Avg pace', 'Avg effort /10'].map((h) => (
                     <th key={h} className="im-micro pb-3 pr-6 font-bold">
                       {h}
                     </th>

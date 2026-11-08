@@ -94,7 +94,7 @@ export default async function DashboardPage() {
       <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Rise delay={60}>
           {primary ? (
-            <WorkoutCard workout={primary} units={units}>
+            <WorkoutCard workout={primary} units={units} maxHr={ctx.profile.maxHeartRate}>
               <div className="flex flex-wrap gap-3">
                 <ButtonLink href="/app/today">
                   {primary.status === 'completed' ? 'View session' : 'Open today'}
