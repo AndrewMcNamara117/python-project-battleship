@@ -1,15 +1,18 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { saveStrengthProgress } from '@/app/actions/training';
+import { SessionComplete } from '@/components/forge/SessionComplete';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Field, ScaleInput, Textarea } from '@/components/ui/Field';
 import { More } from '@/components/ui/More';
 import { Panel } from '@/components/ui/Panel';
-import { formatDuration } from '@/lib/domain/dates';
+import { formatDuration, formatMinutes } from '@/lib/domain/dates';
 import type { StrengthExercise, StrengthSetLog, StrengthTemplate } from '@/lib/domain/types';
+import type { Reward } from '@/lib/domain/reward';
 import {
   describeSet,
   summariseSets,
@@ -86,14 +89,16 @@ export function SessionPlayer({
   const [drafts, setDrafts] = useState<Record<string, { weight?: string; reps?: string }>>({});
   const [inputError, setInputError] = useState<string | null>(null);
   const [restLeft, setRestLeft] = useState<number | null>(null);
+  const [reward, setReward] = useState<Reward | null>(null);
+  const router = useRouter();
   const [status, setStatus] = useState<string | null>(null);
-  const [, start] = useTransition();
+  const [saving, start] = useTransition();
   const reduced = useReducedMotion();
   // set on the first interaction rather than during render — Date.now() in a
   // render body is impure and would differ between server and client
   const startedAt = useRef<number | null>(null);
   // the time it took, once finished: correcting a weight later must not reset it
-  const finishedMinutes = useRef<number | null>(initialMinutes);
+  const [finishedMinutes, setFinishedMinutes] = useState<number>(initialMinutes ?? 0);
 
   const block = template.blocks[index];
   const exercise = exercises.find((e) => e.id === block?.exerciseId);
@@ -118,8 +123,8 @@ export function SessionPlayer({
     start(async () => {
       startedAt.current ??= Date.now();
       const minutes =
-        finishedMinutes.current ?? Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
-      if (done) finishedMinutes.current = minutes;
+        finishedMinutes || Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
+      if (done) setFinishedMinutes(minutes);
       const result = await saveStrengthProgress(
         scheduledWorkoutId,
         template.id,
@@ -130,6 +135,11 @@ export function SessionPlayer({
         notes || null,
       );
       setStatus(result.message);
+      // finished only once it is stored: a refusal must not look like a win
+      if (done) {
+        setComplete(result.ok);
+        if (result.reward) setReward(result.reward);
+      }
     });
   }
 
@@ -184,6 +194,7 @@ export function SessionPlayer({
 
     // start the rest clock when a set is ticked on, not off
     const nowComplete = next.find((l) => l.exerciseId === key.exerciseId && l.setIndex === key.setIndex)?.completed;
+    if (nowComplete) navigator.vibrate?.(15);
     if (nowComplete && block?.restSeconds) setRestLeft(block.restSeconds);
   }
 
@@ -201,9 +212,22 @@ export function SessionPlayer({
   }
 
   function finish() {
-    setComplete(true);
+    if (!doneSets) {
+      setStatus('Tick at least one set first.');
+      return;
+    }
+    setRestLeft(null);
     persist(logs, true);
   }
+
+  /** The best new set of each movement that beat its history, in words. */
+  const newBests = template.blocks.flatMap((b) => {
+    const best = history[b.exerciseId]?.best ?? null;
+    const beat = logs.filter((l) => l.exerciseId === b.exerciseId && isNewBest(l, best));
+    if (!beat.length) return [];
+    const top = beat.reduce((a, l) => (isNewBest(l, a) ? l : a));
+    return [`${byId.get(b.exerciseId)?.name ?? 'Exercise'}: ${describeSet(top)}`];
+  });
 
   if (!block || !exercise) {
     return (
@@ -221,10 +245,34 @@ export function SessionPlayer({
   ]
     .filter(Boolean)
     .join(' · ');
+  /** The mark to beat at set i: history, or an earlier set today that already beat it. */
+  const bestBefore = (i: number) =>
+    logs
+      .filter((l) => l.exerciseId === block.exerciseId && l.setIndex < i)
+      .reduce((top, l) => (isNewBest(l, top) ? l : top), past?.best ?? null);
   const volume = volumeKg(logs);
+  const exerciseDone =
+    logs.filter((l) => l.exerciseId === block.exerciseId && l.completed).length >= block.sets;
 
   return (
-    <div className="mx-auto max-w-[640px] space-y-4">
+    // room for the rest timer, so it never sits on the buttons
+    <div className={`mx-auto max-w-[640px] space-y-4 ${restLeft != null ? 'pb-20' : ''}`}>
+      {reward && (
+        <SessionComplete
+          reward={reward}
+          newBests={newBests}
+          stats={[
+            { label: 'sets', value: doneSets < totalSets ? `${doneSets}/${totalSets}` : String(doneSets) },
+            ...(volume > 0 ? [{ label: 'kg lifted', value: volume.toLocaleString('en-IE') }] : []),
+            ...(finishedMinutes > 1 ? [{ label: 'time', value: formatMinutes(finishedMinutes) }] : []),
+          ]}
+          onClose={() => {
+            setReward(null);
+            router.push('/app/today');
+          }}
+        />
+      )}
+
       {/* ---- how far through ---- */}
       <div>
         <div className="flex items-baseline justify-between gap-4 text-[14px] text-ink-secondary">
@@ -305,14 +353,14 @@ export function SessionPlayer({
                         aria-label={`Set ${i + 1} done`}
                         onClick={() => toggleSet(key, block.rpeTarget, block.reps)}
                         className={`h-12 w-12 rounded-xs text-[18px] font-bold transition-colors ${
-                          done ? 'bg-mint text-mint-deep' : 'bg-steel text-ink-secondary hover:text-mint'
+                          done ? 'im-pop bg-mint text-mint-deep' : 'bg-steel text-ink-secondary hover:text-mint'
                         }`}
                       >
                         ✓
                       </button>
                     </div>
-                    {entry && isNewBest(entry, past?.best ?? null) && (
-                      <p className="mt-1 pl-12 text-[13px] font-semibold text-mint">New best</p>
+                    {entry && past?.best && isNewBest(entry, bestBefore(i)) && (
+                      <p className="im-pop mt-1 origin-left pl-12 text-[14px] font-bold text-mint">New best</p>
                     )}
                   </li>
                 );
@@ -396,11 +444,11 @@ export function SessionPlayer({
         )}
         {last ? (
           <Button size="lg" className="flex-1" onClick={finish} disabled={complete}>
-            {complete ? 'Session complete' : 'Finish session'}
+            {complete ? 'Session complete' : saving ? 'Saving…' : 'Finish session'}
           </Button>
         ) : (
           <Button size="lg" className="flex-1" onClick={() => setIndex((i) => i + 1)}>
-            Next exercise
+            {exerciseDone ? '✓ Done. Next exercise' : 'Next exercise'}
           </Button>
         )}
       </div>

@@ -7,13 +7,16 @@ import { checkInSchema, logWorkoutSchema, messageSchema } from '@/lib/validation
 import { triageCheckIn } from '@/lib/domain/checkin-rules';
 import { countsForAdherence } from '@/lib/domain/analytics';
 import { addDays, startOfWeek, toISODate } from '@/lib/domain/dates';
+import { rewardFor, type Reward } from '@/lib/domain/reward';
 import { cleanLogs } from '@/lib/domain/strength-log';
-import type { StrengthSetLog } from '@/lib/domain/types';
+import type { ForgeScoreEvent, StrengthSetLog } from '@/lib/domain/types';
 
 export interface Result {
   ok: boolean;
   message: string;
   fieldErrors?: Record<string, string>;
+  /** Only when this save is what completed the session. */
+  reward?: Reward;
 }
 
 function fieldErrors(issues: { path: PropertyKey[]; message: string }[]) {
@@ -23,6 +26,26 @@ function fieldErrors(issues: { path: PropertyKey[]; message: string }[]) {
     if (!out[k]) out[k] = i.message;
   }
   return out;
+}
+
+/**
+ * Read the reward back from what was saved. The session is already stored by
+ * now, so a failure here costs the celebration and never the log.
+ */
+async function readReward(athleteId: string, before: ForgeScoreEvent[], sessionDate: string): Promise<Reward | undefined> {
+  try {
+    const repo = await getRepo();
+    const today = toISODate(new Date());
+    const from = startOfWeek(sessionDate);
+    const [after, schedule] = await Promise.all([
+      repo.listForgeEvents(athleteId),
+      repo.listScheduled(athleteId, from, addDays(from > today ? from : today, 14)),
+    ]);
+    return rewardFor({ before, after, schedule, sessionDate, today });
+  } catch (error) {
+    console.error('reward could not be read:', error);
+    return undefined;
+  }
 }
 
 /** Log a completed session. Pace is derived on write so charts never recompute it. */
@@ -69,6 +92,7 @@ export async function logWorkout(formData: FormData): Promise<Result> {
       ? Math.round((duration * 60) / distance)
       : null;
 
+  const ledger = scheduled.status !== 'completed' ? await repo.listForgeEvents(session.userId) : null;
   await repo.logWorkout({
     scheduledWorkoutId: scheduled.id,
     athleteId: session.userId,
@@ -92,7 +116,7 @@ export async function logWorkout(formData: FormData): Promise<Result> {
   revalidatePath('/app/today');
   revalidatePath('/app/calendar');
   revalidatePath('/app/progress');
-  return { ok: true, message: 'Logged.' };
+  return { ok: true, message: 'Logged.', reward: ledger ? await readReward(session.userId, ledger, scheduled.date) : undefined };
 }
 
 /** Mark a session as deliberately skipped, without pretending it happened. */
@@ -180,6 +204,7 @@ export async function saveStrengthProgress(
   // complete somebody else's prescribed session by passing its id
   let scheduledTemplate: string | null = null;
   let tooEarly = false;
+  let finishing: string | null = null;
   if (scheduledWorkoutId) {
     const scheduled = await repo.getScheduled(scheduledWorkoutId);
     if (!scheduled || scheduled.athleteId !== session.userId) {
@@ -188,12 +213,14 @@ export async function saveStrengthProgress(
     // a session on a later day cannot be completed yet (the database refuses
     // it too); the sets are kept, and it is finished on the day
     tooEarly = complete && scheduled.date > addDays(toISODate(new Date()), 1);
+    if (complete && !tooEarly && scheduled.status !== 'completed') finishing = scheduled.date;
     // the template is the session's, read here: the player sent the session's
     // own id, which is no template, and every save failed in production
     scheduledTemplate = scheduled.strengthTemplateId ?? scheduled.sourceStrengthTemplateId ?? null;
   }
   void templateId;
 
+  const ledger = finishing ? await repo.listForgeEvents(session.userId) : null;
   await repo.saveStrengthSession({
     id: `ss-${session.userId}-${date}`,
     athleteId: session.userId,
@@ -211,7 +238,11 @@ export async function saveStrengthProgress(
   revalidatePath('/app/strength');
   revalidatePath('/app/today');
   if (tooEarly) return { ok: false, message: 'This session is on a later day. Your sets are saved — finish it on the day.' };
-  return { ok: true, message: complete ? 'Session complete.' : 'Progress saved.' };
+  return {
+    ok: true,
+    message: complete ? 'Session complete.' : 'Progress saved.',
+    reward: ledger && finishing ? await readReward(session.userId, ledger, finishing) : undefined,
+  };
 }
 
 /** Weekly check-in. Triage runs server-side so the flag cannot be spoofed by a client. */

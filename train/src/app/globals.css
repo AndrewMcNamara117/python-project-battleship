@@ -616,3 +616,56 @@ input[type="range"].im-range::-moz-range-thumb {
 .im-more[open] > summary::after {
   transform: rotate(-135deg);
 }
+
+/* ============================================================
+   SMALL WINS — a tick that lands, and the finish of a session.
+   All of it settles under the reduced-motion rule above: the ring and tick
+   end drawn, the sparks end invisible.
+   ============================================================ */
+@keyframes im-pop {
+  0% { transform: scale(0.6); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes im-spark {
+  0% { opacity: 0; transform: rotate(var(--angle)) translateY(-60px) scaleY(0.4); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(calc(var(--far) * -1)) scaleY(1); }
+}
+.im-pop {
+  animation: im-pop 0.38s var(--ease-forge) both;
+}
+.im-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 20px;
+  margin: -10px 0 0 -2px;
+  border-radius: 2px;
+  background: var(--color-mint);
+  opacity: 0;
+  animation: im-spark 0.85s ease-out both;
+}
+.im-strike {
+  animation: im-pop 0.5s 0.3s var(--ease-forge) both;
+}
+.im-ring,
+.im-tick {
+  stroke: var(--color-mint);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: im-ring 0.5s var(--ease-forge) both;
+}
+.im-ring { stroke-width: 6; }
+.im-tick { stroke-width: 9; animation-duration: 0.3s; animation-delay: 0.35s; }
+@keyframes im-ring {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  10% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+.im-celebrate h2,
+.im-celebrate h2 ~ * {
+  animation: im-forge 0.45s 0.55s var(--ease-forge) both;
+}
