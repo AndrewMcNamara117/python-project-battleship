@@ -824,7 +824,12 @@ export class DemoRepo implements IronMilesRepo {
 
   async saveStrengthSession(session: StrengthSession): Promise<StrengthSession> {
     const d = dataset();
-    const i = d.strengthSessions.findIndex((s) => s.id === session.id);
+    // as SupabaseRepo: a prescribed session has one row whatever day it was
+    // started on, and an athlete's own workout is new until it has an id
+    if (session.isOwn && session.scheduledWorkoutId) throw new Error('An own workout is never on the plan.');
+    const i = d.strengthSessions.findIndex((s) =>
+      s.id === session.id || (session.scheduledWorkoutId != null && s.scheduledWorkoutId === session.scheduledWorkoutId));
+    session = { ...session, id: i >= 0 ? d.strengthSessions[i].id : session.isOwn ? uid('ss') : session.id };
     if (i >= 0) d.strengthSessions[i] = clone(session);
     else d.strengthSessions.push(clone(session));
 

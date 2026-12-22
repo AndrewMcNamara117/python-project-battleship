@@ -17,7 +17,7 @@ describe('demo library — parity with the database', () => {
   it('ships the same system content the migration seeds', async () => {
     const repo = anyRepo();
     assert.equal((await repo.listWorkoutTemplates()).length, 16);
-    assert.equal((await repo.listStrengthExercises()).length, 20);
+    assert.equal((await repo.listStrengthExercises()).length, 39);
     assert.equal((await repo.listStrengthTemplates()).length, 6);
   });
 

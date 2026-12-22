@@ -37,6 +37,7 @@ import { AthleteContext } from '@/components/forge/AthleteContext';
 import { ActivityList } from '@/components/activity/ActivityList';
 import { TrainingLoad } from '@/components/charts/TrainingLoad';
 import { LiftLog } from '@/components/strength/LiftLog';
+import { ButtonLink } from '@/components/ui/Button';
 import { PersonalRecords } from '@/components/activity/Records';
 import { athleteLoad } from '@/lib/activity/training-load';
 
@@ -72,11 +73,13 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
     ]);
   const load = athleteLoad({ completed, strength, activities, maxHr: profile.maxHeartRate, today });
 
-  // the last few gym sessions with what was lifted, and the names to read them by
-  const gym = strength
+  // the last few gym sessions with what was lifted, and the names to read them
+  // by. Counted separately, so a run of own workouts cannot push the plan out.
+  const trained = strength
     .filter((s) => s.logs.some((l) => l.completed))
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 4);
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const gym = [...trained.filter((s) => !s.isOwn).slice(0, 4), ...trained.filter((s) => s.isOwn).slice(0, 4)];
+  const gymTitles = Object.fromEntries(scheduled.map((w) => [w.id, w.name]));
   const lifted = [...new Set(gym.flatMap((s) => s.logs.map((l) => l.exerciseId)))].filter(Boolean);
   const liftNames = Object.fromEntries(
     (await Promise.all(lifted.map((x) => repo.getStrengthExercise(x).catch(() => null)))).flatMap((e) => (e ? [[e.id, e.name]] : [])),
@@ -207,6 +210,9 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
               </ul>
             </Panel>
                   )}
+            <ButtonLink href={`/coach/strength?new=1&for=${id}`} variant="ghost" className="w-full">
+              Build a gym session
+            </ButtonLink>
             <Panel className="px-5 py-1.5">
             <More label="Edit sessions">
             <SessionEditor
@@ -281,7 +287,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
                   <Panel className="p-5 sm:p-6">
                     <MileageChart data={buckets} height={200} />
                   </Panel>
-                  <LiftLog sessions={gym} names={liftNames} />
+                  <LiftLog sessions={gym} names={liftNames} titles={gymTitles} />
                 </div>
             <Panel className="p-5 sm:p-6">
               <PanelHeader label="Recent runs" />

@@ -79,7 +79,7 @@ export default async function TodayPage() {
                     happens today, not in the session you would replace this with.
                   </p>
                 ) : lead.type === 'strength' ? (
-                  <ButtonLink href="/app/strength" size="lg" className="w-full sm:w-auto">
+                  <ButtonLink href={`/app/strength?session=${lead.id}`} size="lg" className="w-full sm:w-auto">
                     {lead.status === 'completed' ? 'View session' : 'Start session'}
                   </ButtonLink>
                 ) : (

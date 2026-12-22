@@ -5,7 +5,7 @@ import type { StrengthSession, StrengthSetLog } from './types.ts';
 
 const set = (over: Partial<StrengthSetLog> = {}): StrengthSetLog => ({ exerciseId: 'squat', setIndex: 0, reps: 5, weightKg: 80, rpe: 7, completed: true, ...over });
 const session = (date: string, logs: StrengthSetLog[]): StrengthSession => ({
-  id: date, athleteId: 'a', scheduledWorkoutId: null, templateId: null, date, status: 'completed', logs, durationMinutes: 40, notes: null, completedAt: null,
+  id: date, athleteId: 'a', scheduledWorkoutId: null, templateId: null, date, status: 'completed', logs, durationMinutes: 40, notes: null, completedAt: null, isOwn: false, name: null, plan: null,
 });
 
 describe('reading a set', () => {

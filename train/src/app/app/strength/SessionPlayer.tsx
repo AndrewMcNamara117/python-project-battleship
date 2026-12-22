@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/Button';
 import { Field, ScaleInput, Textarea } from '@/components/ui/Field';
 import { More } from '@/components/ui/More';
 import { Panel } from '@/components/ui/Panel';
+import { ExercisePicker } from '@/components/strength/ExercisePicker';
 import { formatDuration, formatMinutes } from '@/lib/domain/dates';
-import type { StrengthExercise, StrengthSetLog, StrengthTemplate } from '@/lib/domain/types';
+import type { SessionPlanItem, StrengthSetLog } from '@/lib/domain/types';
 import type { Reward } from '@/lib/domain/reward';
 import {
   describeSet,
@@ -23,6 +24,16 @@ import {
   volumeKg,
   type LiftHistory,
 } from '@/lib/domain/strength-log';
+import {
+  logsFor,
+  MAX_EXERCISES,
+  MAX_SETS,
+  planItem,
+  similarTo,
+  swapItem,
+  toEdits,
+  type ExerciseOption,
+} from '@/lib/domain/workout-plan';
 
 interface SetKey {
   exerciseId: string;
@@ -37,6 +48,9 @@ interface SetKey {
  * time's numbers offered so a repeat set is one tap. Progress saves to the server as
  * sets complete, so closing the app mid-session loses nothing.
  *
+ * The session can bend: swap an exercise when the rack is taken, add one, add
+ * a set. What was prescribed is kept alongside, so the coach sees the change.
+ *
  * What makes it a runner's tool rather than a generic tracker: every exercise
  * states what it does for your running before it states how to perform it, load
  * is optional because most of this work is not loaded, and the reserve
@@ -44,12 +58,13 @@ interface SetKey {
  * misunderstood the session.
  */
 
-/** What this movement does for running. Stated before the cues, not after. */
+/** What this movement does for running, by movement pattern. Stated before the cues, not after. */
 const MOVEMENT_PURPOSE: Record<string, string> = {
   squat: 'Drive and control through the whole stride.',
   hinge: 'Hamstrings and glutes — the engine behind push-off.',
   lunge: 'Single-leg strength. Running is a series of single-leg landings.',
-  push: 'Ankle and foot stiffness. Where free speed lives.',
+  calf: 'Ankle and foot stiffness. Where free speed lives.',
+  push: 'Upper-body strength, and an arm drive that lasts when you tire.',
   pull: 'Posture under fatigue, and the back half of a long run.',
   carry: 'Trunk stability when the legs stop helping.',
   core: 'Keeps the hips level when everything else is tired.',
@@ -60,20 +75,30 @@ const MOVEMENT_PURPOSE: Record<string, string> = {
 const draftKey = (k: SetKey) => `${k.exerciseId}:${k.setIndex}`;
 
 export function SessionPlayer({
-  template,
+  name,
+  initialPlan,
+  prescribed,
   exercises,
+  choices,
   scheduledWorkoutId,
-  date,
+  sessionId,
   initialLogs,
   initialComplete,
   initialNotes,
   initialMinutes,
   history,
 }: {
-  template: StrengthTemplate;
-  exercises: StrengthExercise[];
+  name: string;
+  initialPlan: SessionPlanItem[];
+  /** As the coach wrote it, so a swap can be undone. Empty for an own workout. */
+  prescribed: SessionPlanItem[];
+  /** Everything named in the session or available to it. */
+  exercises: ExerciseOption[];
+  /** The ones that may be picked. */
+  choices: string[];
+  /** One or the other: a session on the plan, or the athlete's own. */
   scheduledWorkoutId: string | null;
-  date: string;
+  sessionId: string | null;
   initialLogs: StrengthSetLog[];
   initialComplete: boolean;
   initialNotes: string | null;
@@ -82,6 +107,13 @@ export function SessionPlayer({
   history: Record<string, LiftHistory>;
 }) {
   const [index, setIndex] = useState(0);
+  const [plan, setPlan] = useState(initialPlan);
+  const [picking, setPicking] = useState<'swap' | 'add' | null>(null);
+  const [options, setOptions] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  // saves go one at a time, in order: two first saves at once would each
+  // find no row and store the session twice
+  const saves = useRef<Promise<unknown>>(Promise.resolve());
   const [logs, setLogs] = useState<StrengthSetLog[]>(initialLogs);
   const [complete, setComplete] = useState(initialComplete);
   const [notes, setNotes] = useState(initialNotes ?? '');
@@ -100,13 +132,15 @@ export function SessionPlayer({
   // the time it took, once finished: correcting a weight later must not reset it
   const [finishedMinutes, setFinishedMinutes] = useState<number>(initialMinutes ?? 0);
 
-  const block = template.blocks[index];
-  const exercise = exercises.find((e) => e.id === block?.exerciseId);
+  const block = plan[index];
   const past = block ? history[block.exerciseId] : undefined;
   const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
+  const exercise = block ? byId.get(block.exerciseId) : undefined;
+  const inPlan = new Set(plan.map((b) => b.exerciseId));
+  const pickable = choices.flatMap((id) => (inPlan.has(id) ? [] : [byId.get(id)!]));
 
-  const totalSets = template.blocks.reduce((a, b) => a + b.sets, 0);
-  const doneSets = logs.filter((l) => l.completed).length;
+  const totalSets = plan.reduce((a, b) => a + b.sets, 0);
+  const doneSets = logs.filter((l) => l.completed && inPlan.has(l.exerciseId)).length;
 
   /* rest timer — ticks down and stops at zero; zero renders as "go" */
   useEffect(() => {
@@ -119,21 +153,25 @@ export function SessionPlayer({
     return logs.find((l) => l.exerciseId === exerciseId && l.setIndex === setIndex);
   }
 
-  function persist(nextLogs: StrengthSetLog[], done: boolean) {
+  function persist(nextLogs: StrengthSetLog[], done: boolean, nextPlan = plan) {
     start(async () => {
       startedAt.current ??= Date.now();
       const minutes =
         finishedMinutes || Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
       if (done) setFinishedMinutes(minutes);
-      const result = await saveStrengthProgress(
-        scheduledWorkoutId,
-        template.id,
-        date,
-        nextLogs,
-        done,
-        done ? minutes : null,
-        notes || null,
+      const save = saves.current.then(() =>
+        saveStrengthProgress({
+          scheduledWorkoutId,
+          sessionId,
+          plan: toEdits(nextPlan),
+          logs: nextLogs,
+          complete: done,
+          durationMinutes: done ? minutes : null,
+          notes: notes || null,
+        }).catch(() => ({ ok: false, message: 'That did not save. Check your signal and try again.', reward: undefined })),
       );
+      saves.current = save;
+      const result = await save;
       setStatus(result.message);
       // finished only once it is stored: a refusal must not look like a win
       if (done) {
@@ -211,8 +249,37 @@ export function SessionPlayer({
     persist(next, complete);
   }
 
+  /** Change the exercises, and save straight away so the change outlives the page. */
+  function changePlan(next: SessionPlanItem[], at = index) {
+    const kept = logsFor(next, logs);
+    setPlan(next);
+    setLogs(kept);
+    setIndex(at);
+    setPicking(null);
+    setOptions(false);
+    persist(kept, complete, next);
+    top.current?.scrollIntoView({ block: 'start' });
+  }
+
+  const started = Boolean(block && logs.some((l) => l.exerciseId === block.exerciseId && l.completed));
+  /** The prescribed exercise in this place, whether or not something has been swapped in. */
+  const original = block && prescribed.find((p) => p.exerciseId === (block.swappedFrom?.id ?? block.exerciseId));
+
+  function pick(e: ExerciseOption) {
+    if (!block) return;
+    if (picking === 'add') {
+      changePlan([...plan.slice(0, index + 1), planItem(e), ...plan.slice(index + 1)], index + 1);
+      return;
+    }
+    // an exercise of their own is simply a different one; a prescribed one remembers what it was
+    const next = original ? { ...swapItem(original, e), sets: block.sets } : planItem(e, { sets: block.sets });
+    changePlan(plan.map((b, i) => (i === index ? next : b)));
+  }
+
+  const setCount = (sets: number) => changePlan(plan.map((b, i) => (i === index ? { ...b, sets } : b)));
+
   function finish() {
-    if (!doneSets) {
+    if (!logs.some((l) => l.completed)) {
       setStatus('Tick at least one set first.');
       return;
     }
@@ -221,23 +288,22 @@ export function SessionPlayer({
   }
 
   /** The best new set of each movement that beat its history, in words. */
-  const newBests = template.blocks.flatMap((b) => {
+  const newBests = plan.flatMap((b) => {
     const best = history[b.exerciseId]?.best ?? null;
     const beat = logs.filter((l) => l.exerciseId === b.exerciseId && isNewBest(l, best));
     if (!beat.length) return [];
     const top = beat.reduce((a, l) => (isNewBest(l, a) ? l : a));
-    return [{ name: byId.get(b.exerciseId)?.name ?? 'Exercise', value: describeSet(top) }];
+    return [{ name: b.name, value: describeSet(top) }];
   });
 
-  if (!block || !exercise) {
-    return (
-      <Panel className="p-8">
-        <p className="text-[14px] text-ink-secondary">This template has no exercises yet.</p>
-      </Panel>
-    );
-  }
+  if (!block) return null;
 
-  const last = index === template.blocks.length - 1;
+  const last = index === plan.length - 1;
+  const purpose = exercise && (MOVEMENT_PURPOSE[exercise.movementPattern ?? ''] ?? MOVEMENT_PURPOSE[exercise.category]);
+  // only what was added can be taken away again: the coach's sets stay
+  const spareSet =
+    block.sets > (block.prescribedSets ?? 1) &&
+    !logs.some((l) => l.exerciseId === block.exerciseId && l.setIndex === block.sets - 1 && l.completed);
   const prescription = [
     `${block.sets} ${block.sets === 1 ? 'set' : 'sets'} of ${block.reps}`,
     block.tempo ? `tempo ${block.tempo}` : null,
@@ -254,12 +320,14 @@ export function SessionPlayer({
   const exerciseDone =
     logs.filter((l) => l.exerciseId === block.exerciseId && l.completed).length >= block.sets;
 
+  const removable = !started && block.prescribedSets == null && plan.length > 1;
+
   return (
     // room for the rest timer, so it never sits on the buttons
-    <div className={`mx-auto max-w-[640px] space-y-4 ${restLeft != null ? 'pb-20' : ''}`}>
+    <div ref={top} className={`mx-auto max-w-[640px] scroll-mt-20 space-y-4 ${restLeft != null ? 'pb-20' : ''}`}>
       {reward && (
         <SessionComplete
-          session={template.name}
+          session={name}
           reward={reward}
           newBests={newBests}
           stats={[
@@ -296,8 +364,18 @@ export function SessionPlayer({
         </div>
       </div>
 
+      {picking && (
+        <ExercisePicker
+          title={picking === 'swap' ? `Swap ${block.name}` : 'Add an exercise'}
+          options={pickable}
+          suggested={picking === 'swap' && exercise ? similarTo(exercise, pickable) : undefined}
+          onPick={pick}
+          onClose={() => setPicking(null)}
+        />
+      )}
+
       {/* ---- current exercise ---- */}
-      <AnimatePresence mode="wait">
+      {!picking && <AnimatePresence mode="wait">
         <motion.div
           key={block.exerciseId}
           initial={reduced ? false : { opacity: 0, y: 14 }}
@@ -306,7 +384,24 @@ export function SessionPlayer({
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         >
           <Panel className="p-5 sm:p-8">
-            <h2 className="im-display text-[1.5rem] text-ink">{exercise.name}</h2>
+            <h2 className="im-display text-[1.5rem] text-ink">{block.name}</h2>
+            {block.swappedFrom && (
+              <p className="mt-1 text-[14px] text-ink-secondary">
+                Instead of {block.swappedFrom.name}
+                {!started && original && (
+                  <button
+                    type="button"
+                    onClick={() => changePlan(plan.map((b, i) => (i === index ? { ...original, sets: Math.max(original.sets, b.sets) } : b)))}
+                    className="-my-3 ml-1 min-h-11 px-2 font-semibold text-mint"
+                  >
+                    Undo
+                  </button>
+                )}
+              </p>
+            )}
+            {!block.swappedFrom && block.prescribedSets == null && prescribed.length > 0 && (
+              <p className="mt-1 text-[14px] text-ink-secondary">Added by you</p>
+            )}
             <p className="mt-1.5 text-[16px] text-ink-body">{prescription}</p>
             {block.notes && <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{block.notes}</p>}
 
@@ -373,6 +468,24 @@ export function SessionPlayer({
                 {inputError}
               </p>
             )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {block.sets < MAX_SETS && (
+                <SmallAction onClick={() => setCount(block.sets + 1)}>Add a set</SmallAction>
+              )}
+              {/* once a set is done it happened: from there it is an extra exercise, not a swap */}
+              {!started && <SmallAction onClick={() => setPicking('swap')}>Swap exercise</SmallAction>}
+              {(spareSet || removable) && !options && (
+                <SmallAction label="More options" onClick={() => setOptions(true)}>
+                  ⋯
+                </SmallAction>
+              )}
+              {options && spareSet && <SmallAction onClick={() => setCount(block.sets - 1)}>Remove a set</SmallAction>}
+              {options && removable && (
+                <SmallAction onClick={() => changePlan(plan.filter((_, i) => i !== index), Math.max(0, index - 1))}>
+                  Remove exercise
+                </SmallAction>
+              )}
+            </div>
             {past?.last && (
               <p className="mt-4 text-[14px] leading-relaxed text-ink-secondary">
                 Last time: {summariseSets(past.last.sets)}
@@ -382,18 +495,18 @@ export function SessionPlayer({
 
             <More label="How to do it" className="mt-3 border-t border-hairline">
               <div className="space-y-4 pb-2 text-[15px] leading-relaxed text-ink-body">
-                {MOVEMENT_PURPOSE[exercise.category] && <p>{MOVEMENT_PURPOSE[exercise.category]}</p>}
-                {exercise.cues.length > 0 && (
+                {purpose && <p>{purpose}</p>}
+                {exercise && exercise.cues.length > 0 && (
                   <ul className="list-disc space-y-1 pl-5 marker:text-ink-tertiary">
                     {exercise.cues.map((c) => (
                       <li key={c}>{c}</li>
                     ))}
                   </ul>
                 )}
-                {exercise.videoUrl && (
+                {exercise?.videoUrl && (
                   <iframe
                     src={exercise.videoUrl}
-                    title={`${exercise.name} demonstration`}
+                    title={`${block.name} demonstration`}
                     allow="accelerometer; encrypted-media; picture-in-picture"
                     allowFullScreen
                     className="aspect-video w-full rounded-xs"
@@ -406,10 +519,10 @@ export function SessionPlayer({
             </More>
           </Panel>
         </motion.div>
-      </AnimatePresence>
+      </AnimatePresence>}
 
       {/* ---- asked once, at the end, when there is an answer ---- */}
-      {last && (
+      {last && !picking && (
         <Panel className="space-y-5 p-5 sm:p-8">
           <div>
             <p className="im-micro">How hard was the session?</p>
@@ -437,7 +550,7 @@ export function SessionPlayer({
         </Panel>
       )}
 
-      <div className="flex gap-3">
+      {!picking && <div className="flex gap-3">
         {index > 0 && (
           <Button variant="ghost" size="lg" onClick={() => setIndex((i) => i - 1)}>
             Back
@@ -452,26 +565,29 @@ export function SessionPlayer({
             {exerciseDone ? '✓ Done. Next exercise' : 'Next exercise'}
           </Button>
         )}
-      </div>
+      </div>}
       <p role="status" className="min-h-5 text-center text-[13px] text-ink-secondary">
         {status}
       </p>
 
       <Panel className="px-5 py-1.5">
-        <More label={`All exercises (${index + 1} of ${template.blocks.length})`}>
+        <More label={`All exercises (${index + 1} of ${plan.length})`}>
           <ol className="pb-2">
-            {template.blocks.map((b, i) => {
+            {plan.map((b, i) => {
               const setsDone = logs.filter((l) => l.exerciseId === b.exerciseId && l.completed).length;
               return (
                 <li key={b.exerciseId}>
                   <button
                     type="button"
-                    onClick={() => setIndex(i)}
+                    onClick={() => {
+                      setPicking(null);
+                      setIndex(i);
+                    }}
                     className={`flex min-h-11 w-full items-center justify-between gap-3 text-left text-[15px] transition-colors ${
                       i === index ? 'font-semibold text-ink' : 'text-ink-secondary hover:text-ink-body'
                     }`}
                   >
-                    <span className="truncate">{byId.get(b.exerciseId)?.name ?? 'Exercise'}</span>
+                    <span className="truncate">{b.name}</span>
                     <span className={`im-mono shrink-0 ${setsDone >= b.sets ? 'text-mint' : ''}`}>
                       {setsDone >= b.sets ? '✓' : `${setsDone}/${b.sets}`}
                     </span>
@@ -480,6 +596,17 @@ export function SessionPlayer({
               );
             })}
           </ol>
+          {plan.length < MAX_EXERCISES && (
+            <SmallAction
+              className="mb-3"
+              onClick={() => {
+                setPicking('add');
+                top.current?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              Add an exercise
+            </SmallAction>
+          )}
         </More>
       </Panel>
 
@@ -505,6 +632,29 @@ export function SessionPlayer({
         </div>
       )}
     </div>
+  );
+}
+
+function SmallAction({
+  onClick,
+  children,
+  className,
+  label,
+}: {
+  onClick: () => void;
+  children: string;
+  className?: string;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className={`min-h-11 rounded-full bg-steel px-4 text-[14px] font-semibold text-ink-body transition-colors hover:text-mint ${className ?? ''}`}
+    >
+      {children}
+    </button>
   );
 }
 

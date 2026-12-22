@@ -4,6 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { requireCoach, requireCoachOf } from '@/lib/auth';
 import { getRepo } from '@/lib/data';
 import type { LibraryKind } from '@/lib/data/repo';
+import { STRENGTH_CATEGORY_LABELS } from '@/lib/domain/types';
+import { formatDayMonth } from '@/lib/domain/dates';
+import { estimateMinutes, planItem, readEdits, type PlanEdit } from '@/lib/domain/workout-plan';
 import type { Result } from './coach';
 
 /**
@@ -157,6 +160,106 @@ export async function saveStrengthExercise(input: {
 }
 
 /**
+ * Save a gym session: a name and its exercises in order.
+ *
+ * Clients already given this session keep what they were given; the change is
+ * for whoever it is added to next.
+ */
+export async function saveStrengthTemplate(input: {
+  id?: string;
+  name: string;
+  category: string;
+  description: string;
+  exercises: (PlanEdit & { notes?: string })[];
+  /** Put it on a client's plan in the same step. */
+  addTo?: { athleteId: string; date: string } | null;
+}): Promise<Result> {
+  const session = await requireCoach();
+
+  const name = input.name.trim().slice(0, 120);
+  if (name.length < 2) return { ok: false, message: 'Give the session a name.' };
+  if (!(input.category in STRENGTH_CATEGORY_LABELS)) return { ok: false, message: 'Pick what kind of session it is.' };
+  const chosen = readEdits(input.exercises);
+  if (!chosen.length) return { ok: false, message: 'Add at least one exercise.' };
+  if (input.addTo && !/^\d{4}-\d{2}-\d{2}$/.test(input.addTo.date)) return { ok: false, message: 'Pick a date.' };
+
+  const repo = await getRepo();
+  const existing = input.id ? await repo.getStrengthTemplate(input.id) : null;
+  if (input.id) {
+    if (!existing) return { ok: false, message: 'That session is no longer in your library.' };
+    if (existing.visibility === 'system') {
+      return { ok: false, message: 'Shipped sessions cannot be edited. Duplicate it and edit your copy.' };
+    }
+    if (existing.ownerId !== session.userId) {
+      return { ok: false, message: 'That session belongs to another coach.' };
+    }
+  }
+
+  let saved;
+  try {
+    const found = new Map(
+      (await Promise.all(chosen.map((e) => repo.getStrengthExercise(e.exerciseId)))).flatMap((e) => (e ? [[e.id, e] as const] : [])),
+    );
+    if (found.size < chosen.length) return { ok: false, message: 'One of those exercises is no longer in your library.' };
+    const notes = new Map(input.exercises.map((e) => [e.exerciseId, String(e.notes ?? '').trim().slice(0, 300) || null]));
+    const before = new Map((existing?.components ?? []).map((c) => [c.strengthExerciseId, c]));
+
+    const components = chosen.map((e) => {
+      const exercise = found.get(e.exerciseId)!;
+      const item = planItem(exercise, e);
+      const was = before.get(e.exerciseId);
+      return {
+        kind: 'exercise' as const,
+        label: was?.label ?? null,
+        notes: notes.get(e.exerciseId) ?? null,
+        repeats: null,
+        // not on the form, so an edit must not quietly clear them
+        rpeTarget: was ? was.rpeTarget : exercise.defaultRpe,
+        tempo: was ? was.tempo : exercise.defaultTempo,
+        loadPrescription: was ? was.loadPrescription : exercise.loadGuidance,
+        distanceKm: null,
+        durationSeconds: null,
+        paceMinSecPerKm: null,
+        paceMaxSecPerKm: null,
+        hrZone: null,
+        recoverySeconds: null,
+        recoveryDescription: null,
+        strengthExerciseId: exercise.id,
+        sets: item.sets,
+        reps: item.reps,
+        restSeconds: item.restSeconds,
+      };
+    });
+    saved = await repo.saveStrengthTemplate(
+      {
+        id: existing?.id,
+        ownerId: session.userId,
+        visibility: existing?.visibility ?? 'private',
+        name,
+        category: input.category as never,
+        description: input.description.trim().slice(0, 500),
+        estimatedMinutes: estimateMinutes(components),
+        purpose: existing?.purpose ?? null,
+        coachNotes: existing?.coachNotes ?? null,
+        tags: existing?.tags ?? [],
+        archivedAt: existing?.archivedAt ?? null,
+      },
+      components,
+    );
+  } catch (error) {
+    return { ok: false, message: messageFor(error) };
+  }
+
+  revalidateLibraries();
+  if (input.addTo) {
+    const added = await addTemplateToProgramme('strength', saved.id, input.addTo.athleteId, input.addTo.date);
+    // saved either way: a refusal here must not read as the session being lost
+    return { ok: true, message: added.ok ? `${name} saved. ${added.message}` : `${name} saved, but not added to the plan: ${added.message}` };
+  }
+  return { ok: true, message: `${name} saved.` };
+}
+
+/**
  * Archive or restore.
  *
  * Never a delete: anything already prescribed keeps its reference, and a coach
@@ -207,8 +310,19 @@ export async function addTemplateToProgramme(
 
   // a day holds one session per slot, and prescribing into an occupied one
   // replaces what was there — say so rather than letting a session disappear
-  const slot = kind === 'strength' ? 1 : 0;
-  const existing = (await repo.listScheduled(athleteId, date, date)).find((w) => w.slot === slot);
+  const day = await repo.listScheduled(athleteId, date, date);
+  let slot = kind === 'strength' ? 1 : 0;
+  if (kind === 'strength') {
+    // a gym session takes the place of the day's gym session, whichever slot
+    // that is in, and never of a run
+    const gym = day.find((w) => w.type === 'strength');
+    if (gym) slot = gym.slot;
+    else while (day.some((w) => w.slot === slot)) slot += 1;
+  }
+  const existing = day.find((w) => w.slot === slot);
+  if (existing?.status === 'completed') {
+    return { ok: false, message: `${existing.name} is already done that day. Pick another day.` };
+  }
 
   try {
     await repo.insertTemplateIntoProgramme(kind, templateId, athleteId, date, slot);
@@ -223,8 +337,8 @@ export async function addTemplateToProgramme(
   return {
     ok: true,
     message: existing
-      ? `Replaced "${existing.name}" on ${date}. The athlete sees it now.`
-      : `Added to ${date}. The athlete sees it now.`,
+      ? `Replaced "${existing.name}" on ${formatDayMonth(date)}. The athlete sees it now.`
+      : `Added to ${formatDayMonth(date)}. The athlete sees it now.`,
   };
 }
 

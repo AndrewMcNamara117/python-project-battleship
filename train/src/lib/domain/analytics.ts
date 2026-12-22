@@ -78,7 +78,7 @@ export function buildWeekBuckets(
       avgRpe: roundOrNull(mean(c.map((w) => w.rpe ?? NaN)), 1),
       avgHr: roundOrNull(mean(runs.map((w) => w.averageHeartRate ?? NaN))),
       strengthPlanned: s.filter((w) => w.type === 'strength').length,
-      strengthCompleted: st.filter((w) => w.status === 'completed').length,
+      strengthCompleted: st.filter((w) => w.status === 'completed' && !w.isOwn).length,
     });
   }
 

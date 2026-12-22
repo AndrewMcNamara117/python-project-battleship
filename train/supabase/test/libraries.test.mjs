@@ -44,7 +44,7 @@ describe('system seed', () => {
       counts[tbl] = (await t.asService(`select count(*)::int n from ${tbl} where visibility='system'`)).rows[0].n;
     }
     assert.equal(counts.workout_templates, 16);
-    assert.equal(counts.strength_exercises, 20);
+    assert.equal(counts.strength_exercises, 39);
     assert.equal(counts.strength_templates, 6);
   });
 

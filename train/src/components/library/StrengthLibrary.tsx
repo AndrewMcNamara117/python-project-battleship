@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AddToProgramme } from './AddToProgramme';
 import { LibraryItemActions } from './LibraryItemActions';
 import { StrengthExerciseEditor } from './StrengthExerciseEditor';
+import { StrengthSessionEditor } from './StrengthSessionEditor';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
@@ -24,12 +25,30 @@ export function StrengthLibrary({
   exercises,
   coachId,
   athletes,
+  allExercises,
+  startNew = false,
+  filters,
+  forAthleteId,
 }: {
   templates: StrengthTemplate[];
   exercises: StrengthExercise[];
   coachId: string;
   athletes: { id: string; name: string }[];
+  /** Unfiltered: a search on this page must not hide exercises from the session editor. */
+  allExercises: StrengthExercise[];
+  /** Open on a blank session, for the athlete whose page linked here. */
+  startNew?: boolean;
+  /** Hidden while something is being written: they would only sit in the way. */
+  filters?: ReactNode;
+  forAthleteId?: string;
 }) {
+  const [session, setSession] = useState<{ template?: StrengthTemplate; copy?: boolean } | null>(startNew ? {} : null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const openSession = (next: typeof session) => {
+    setSession(next);
+    setSaved(null);
+    window.scrollTo({ top: 0 });
+  };
   const [editing, setEditing] = useState<StrengthExercise | 'new' | null>(null);
 
   if (editing) {
@@ -43,15 +62,44 @@ export function StrengthLibrary({
     );
   }
 
+  if (session) {
+    return (
+      <div className="mt-8">
+        <StrengthSessionEditor
+          template={session.template}
+          copy={session.copy}
+          exercises={allExercises}
+          athletes={athletes}
+          forAthleteId={forAthleteId}
+          onDone={(message) => {
+            openSession(null);
+            setSaved(message ?? null);
+          }}
+        />
+      </div>
+    );
+  }
+
   const exerciseName = (id: string | null) =>
-    exercises.find((e) => e.id === id)?.name ?? null;
+    allExercises.find((e) => e.id === id)?.name ?? null;
 
   return (
     <>
+      {filters}
       <section className="mt-10" aria-labelledby="sessions-heading">
-        <h2 id="sessions-heading" className="im-eyebrow">
-          Sessions
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 id="sessions-heading" className="im-eyebrow">
+            Sessions
+          </h2>
+          <Button size="sm" onClick={() => openSession({})}>
+            New session
+          </Button>
+        </div>
+        {saved && (
+          <p role="status" className="mt-4 text-[14px] font-semibold text-mint">
+            {saved}
+          </p>
+        )}
 
         {templates.length === 0 ? (
           <Panel className="mt-5 p-8 text-center">
@@ -106,6 +154,8 @@ export function StrengthLibrary({
                     ownedByMe={t.ownerId === coachId && t.visibility !== 'system'}
                     isSystem={t.visibility === 'system'}
                     archived={Boolean(t.archivedAt)}
+                    onEdit={() => openSession({ template: t })}
+                    onCopy={() => openSession({ template: t, copy: true })}
                   />
                 </Panel>
               </Rise>

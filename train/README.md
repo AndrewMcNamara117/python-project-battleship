@@ -383,6 +383,17 @@ a leaderboard that rewarded raw volume would reward overtraining. Rules live in
 `src/lib/domain/forge-score.ts`. The ledger is idempotent: a unique index on
 `(athlete, kind, source)` means re-running an award is harmless.
 
+### Gym sessions: prescribed, changed, and the athlete's own
+
+A coach writes a session at `/coach/strength` (`saveStrengthTemplate`) and it is copied onto a client's
+plan. An athlete chooses at `/app/strength`: today's session, another from the plan, or their own.
+`strength_sessions.plan` (migration 0030) records what was played when that differs from the
+prescription, and the server works the difference out from the stored components
+(`src/lib/domain/workout-plan.ts`), never from what the browser claims. An own workout has `is_own`
+set, can never be linked to a planned session (a check constraint), and earns no Forge points.
+Athletes can read shipped exercises and the ones their own coach marks shared; private ones stay
+private until prescribed.
+
 Against Postgres, points are awarded **by the database** (migration 0024): triggers on
 `completed_workouts`, `scheduled_workouts`, `strength_sessions` and `checkins` write the ledger.
 There is no callable award function — Supabase grants clients execute on new functions, and a

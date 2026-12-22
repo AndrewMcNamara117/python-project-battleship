@@ -20,6 +20,7 @@ export function LibraryItemActions({
   isSystem,
   archived,
   onEdit,
+  onCopy,
 }: {
   kind: LibraryKind;
   id: string;
@@ -28,6 +29,8 @@ export function LibraryItemActions({
   isSystem: boolean;
   archived: boolean;
   onEdit?: () => void;
+  /** Opens somebody else's item as a new one of the coach's own. */
+  onCopy?: () => void;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -50,14 +53,20 @@ export function LibraryItemActions({
           </Button>
         )}
 
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          onClick={() => run(() => duplicateLibraryItem(kind, id, `${name} (copy)`))}
-        >
-          Duplicate
-        </Button>
+        {onCopy && (!ownedByMe || isSystem) ? (
+          <Button variant="ghost" size="sm" disabled={pending} onClick={onCopy}>
+            Edit a copy
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => run(() => duplicateLibraryItem(kind, id, `${name} (copy)`))}
+          >
+            Duplicate
+          </Button>
+        )}
 
         {ownedByMe && !isSystem && (
           <Button

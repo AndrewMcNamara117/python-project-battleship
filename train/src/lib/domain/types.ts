@@ -443,6 +443,28 @@ export interface StrengthSession {
   durationMinutes: number | null;
   notes: string | null;
   completedAt: ISOTimestamp | null;
+  /** Built by the athlete, not prescribed. Never counts towards the plan. */
+  isOwn: boolean;
+  /** An own workout's name; a prescribed one is named on the plan. */
+  name: string | null;
+  /** What was played, when that is not what was prescribed. Always set on an own workout. */
+  plan: SessionPlanItem[] | null;
+}
+
+/** One exercise in a session as it was played. */
+export interface SessionPlanItem {
+  exerciseId: UUID;
+  /** Kept with the session, so a log still reads if the exercise is archived. */
+  name: string;
+  sets: number;
+  reps: string;
+  restSeconds: number | null;
+  rpeTarget: number | null;
+  tempo: string | null;
+  notes: string | null;
+  /** What the coach asked for; null when the athlete added this one. */
+  prescribedSets: number | null;
+  swappedFrom: { id: UUID; name: string } | null;
 }
 
 /* ---------------- weekly check-in ---------------- */

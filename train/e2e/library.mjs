@@ -83,11 +83,11 @@ try {
   await myCard.getByRole('button', { name: /Add to athlete/i }).click();
   await myCard.locator('input[type="date"]').fill(targetISO);
   await myCard.getByRole('button', { name: /Prescribe/i }).click();
-  await p.waitForSelector(`text=/${targetISO}|not on your roster|did not save/i`, { timeout: 20000 });
+  await p.waitForSelector(`text=/Added to|Replaced|not on your roster|did not save/i`, { timeout: 20000 });
   const outcome = await p.locator(`text=/Added to|Replaced|not on your roster|did not save/i`).first().innerText();
   check('prescribing reports what happened', /Added to|Replaced/i.test(outcome), outcome);
   check('and says so when it replaced an existing session',
-    !/Replaced/i.test(outcome) || outcome.includes(targetISO), outcome);
+    !/Replaced/i.test(outcome) || outcome.includes(new Date(`${targetISO}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', timeZone: 'UTC' })), outcome);
 
   const athleteCtx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await athleteCtx.addCookies([{ name: 'im_demo_session', value: 'athlete', domain: 'localhost', path: '/' }]);

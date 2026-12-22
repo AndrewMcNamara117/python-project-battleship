@@ -9,7 +9,10 @@ import { countsForAdherence } from '@/lib/domain/analytics';
 import { addDays, startOfWeek, toISODate } from '@/lib/domain/dates';
 import { rewardFor, type Reward } from '@/lib/domain/reward';
 import { cleanLogs } from '@/lib/domain/strength-log';
-import type { ForgeScoreEvent, StrengthSetLog } from '@/lib/domain/types';
+import {
+  applyEdits, planItem, prescribedPlan, readEdits, type PlanEdit,
+} from '@/lib/domain/workout-plan';
+import type { ForgeScoreEvent, SessionPlanItem, StrengthSession, StrengthSetLog } from '@/lib/domain/types';
 
 export interface Result {
   ok: boolean;
@@ -170,7 +173,9 @@ export async function rescheduleSession(scheduledWorkoutId: string, toDate: stri
   }
 
   const existing = await repo.listScheduled(session.userId, toDate, toDate);
-  if (existing.some((w) => w.status === 'completed')) {
+  // a gym session can still join a day whose run is done, and the reverse
+  const isGym = (w: { type: string }) => w.type === 'strength';
+  if (existing.some((w) => w.status === 'completed' && isGym(w) === isGym(scheduled))) {
     return { ok: false, message: 'That day already has a completed session on it.' };
   }
 
@@ -185,26 +190,38 @@ export async function rescheduleSession(scheduledWorkoutId: string, toDate: stri
     return { ok: false, message: 'That session could not be moved there. Try another day.' };
   }
   revalidatePath('/app/calendar');
+  revalidatePath('/app/strength');
+  revalidatePath('/app/today');
   return { ok: true, message: 'Moved.' };
 }
 
-export async function saveStrengthProgress(
-  scheduledWorkoutId: string | null,
-  templateId: string,
-  date: string,
-  logs: StrengthSetLog[],
-  complete: boolean,
-  durationMinutes: number | null,
-  notes: string | null,
-): Promise<Result> {
+/**
+ * Save a gym session as it stands: the sets, and any change to the exercises.
+ *
+ * `sessionId` names an athlete's own workout, `scheduledWorkoutId` one from
+ * the plan. Exactly one of them is given.
+ */
+export async function saveStrengthProgress(input: {
+  scheduledWorkoutId: string | null;
+  sessionId: string | null;
+  plan: PlanEdit[];
+  logs: StrengthSetLog[];
+  complete: boolean;
+  durationMinutes: number | null;
+  notes: string | null;
+}): Promise<Result> {
   const session = await requireSession();
   const repo = await getRepo();
+  const { scheduledWorkoutId, complete } = input;
+  const edits = readEdits(input.plan);
+  const today = toISODate(new Date());
 
-  // never trust a workout id from the client: without this an athlete could
-  // complete somebody else's prescribed session by passing its id
-  let scheduledTemplate: string | null = null;
+  let row: Pick<StrengthSession, 'id' | 'templateId' | 'date' | 'isOwn' | 'name' | 'plan'>;
   let tooEarly = false;
   let finishing: string | null = null;
+
+  // never trust an id from the client: without these checks an athlete could
+  // complete somebody else's session by passing its id
   if (scheduledWorkoutId) {
     const scheduled = await repo.getScheduled(scheduledWorkoutId);
     if (!scheduled || scheduled.athleteId !== session.userId) {
@@ -212,25 +229,37 @@ export async function saveStrengthProgress(
     }
     // a session on a later day cannot be completed yet (the database refuses
     // it too); the sets are kept, and it is finished on the day
-    tooEarly = complete && scheduled.date > addDays(toISODate(new Date()), 1);
+    tooEarly = complete && scheduled.date > addDays(today, 1);
     if (complete && !tooEarly && scheduled.status !== 'completed') finishing = scheduled.date;
-    // the template is the session's, read here: the player sent the session's
-    // own id, which is no template, and every save failed in production
-    scheduledTemplate = scheduled.strengthTemplateId ?? scheduled.sourceStrengthTemplateId ?? null;
+    row = {
+      id: `ss-${session.userId}-${scheduledWorkoutId}`,
+      // the template is the session's, read here: the player sent the session's
+      // own id, which is no template, and every save failed in production
+      templateId: scheduled.strengthTemplateId ?? scheduled.sourceStrengthTemplateId ?? null,
+      date: scheduled.date,
+      isOwn: false,
+      name: null,
+      plan: await playedPlan(repo, scheduledWorkoutId, edits),
+    };
+  } else {
+    const own = input.sessionId ? await repo.getStrengthSession(input.sessionId) : null;
+    if (!own || own.athleteId !== session.userId || !own.isOwn) {
+      return { ok: false, message: 'That workout could not be found.' };
+    }
+    const plan = await chosenPlan(repo, edits, own.plan ?? []);
+    if (complete && own.status !== 'completed') finishing = own.date;
+    row = { id: own.id, templateId: null, date: own.date, isOwn: true, name: own.name, plan: plan.length ? plan : own.plan };
   }
-  void templateId;
 
   const ledger = finishing ? await repo.listForgeEvents(session.userId) : null;
   await repo.saveStrengthSession({
-    id: `ss-${session.userId}-${date}`,
+    ...row,
     athleteId: session.userId,
     scheduledWorkoutId,
-    templateId: scheduledTemplate,
-    date,
     status: complete && !tooEarly ? 'completed' : 'scheduled',
-    logs: cleanLogs(logs),
-    durationMinutes,
-    notes: notes?.slice(0, 2000) ?? null,
+    logs: cleanLogs(input.logs),
+    durationMinutes: input.durationMinutes,
+    notes: input.notes?.slice(0, 2000) ?? null,
     completedAt: complete && !tooEarly ? new Date().toISOString() : null,
   });
 
@@ -238,11 +267,69 @@ export async function saveStrengthProgress(
   revalidatePath('/app/strength');
   revalidatePath('/app/today');
   if (tooEarly) return { ok: false, message: 'This session is on a later day. Your sets are saved — finish it on the day.' };
+
+  const reward = ledger && finishing ? await readReward(session.userId, ledger, finishing) : undefined;
   return {
     ok: true,
     message: complete ? 'Session complete.' : 'Progress saved.',
-    reward: ledger && finishing ? await readReward(session.userId, ledger, finishing) : undefined,
+    // an own workout is worth marking, but the week it reports was the plan's doing
+    reward: reward && row.isOwn ? { ...reward, points: 0, fullWeek: false, tierUp: null } : reward,
   };
+}
+
+type Repo = Awaited<ReturnType<typeof getRepo>>;
+
+/** The exercises behind some ids, leaving out any this athlete was never shown. */
+async function lookUp(repo: Repo, ids: string[], known: Set<string>) {
+  const found = await Promise.all([...new Set(ids)].map((id) => repo.getStrengthExercise(id).catch(() => null)));
+  return new Map(found.flatMap((e) => (e && (e.visibility !== 'private' || known.has(e.id)) ? [[e.id, e] as const] : [])));
+}
+
+/** What was played of a prescribed session, or null when it was done as written. */
+async function playedPlan(repo: Repo, scheduledWorkoutId: string, edits: PlanEdit[]): Promise<SessionPlanItem[] | null> {
+  const components = await repo.listComponents(scheduledWorkoutId);
+  const written = new Map(prescribedPlan(components, () => undefined).map((p) => [p.exerciseId, p]));
+  const changed = edits.some((e) => e.sets > (written.get(e.exerciseId)?.sets ?? 0));
+  if (!changed) return null; // the usual case, and it needs no exercise read
+  const found = await lookUp(repo, [...written.keys(), ...edits.map((e) => e.exerciseId)], new Set(written.keys()));
+  return applyEdits(prescribedPlan(components, (id) => found.get(id)?.name), edits, (id) => found.get(id));
+}
+
+/** An own workout, exercise by exercise. One already in it stays, even if it has since been archived. */
+async function chosenPlan(repo: Repo, edits: PlanEdit[], already: SessionPlanItem[]): Promise<SessionPlanItem[]> {
+  const had = new Map(already.map((p) => [p.exerciseId, p]));
+  const found = await lookUp(repo, edits.map((e) => e.exerciseId).filter((id) => !had.has(id)), new Set());
+  return edits.flatMap((e) => {
+    const kept = had.get(e.exerciseId);
+    if (kept) return [{ ...kept, sets: e.sets }];
+    const exercise = found.get(e.exerciseId);
+    return exercise ? [planItem(exercise, e)] : [];
+  });
+}
+
+/** Begin a workout the athlete put together. It is theirs, not the plan's, and is stored that way. */
+export async function startOwnWorkout(input: { name: string; plan: PlanEdit[] }): Promise<Result & { id?: string }> {
+  const session = await requireSession();
+  const repo = await getRepo();
+  const plan = await chosenPlan(repo, readEdits(input.plan), []);
+  if (!plan.length) return { ok: false, message: 'Add at least one exercise first.' };
+  const saved = await repo.saveStrengthSession({
+    id: 'new',
+    athleteId: session.userId,
+    scheduledWorkoutId: null,
+    templateId: null,
+    date: toISODate(new Date()),
+    status: 'scheduled',
+    logs: [],
+    durationMinutes: null,
+    notes: null,
+    completedAt: null,
+    isOwn: true,
+    name: String(input.name ?? '').trim().slice(0, 80) || 'My workout',
+    plan,
+  });
+  revalidatePath('/app/strength');
+  return { ok: true, message: 'Started.', id: saved.id };
 }
 
 /** Weekly check-in. Triage runs server-side so the flag cannot be spoofed by a client. */

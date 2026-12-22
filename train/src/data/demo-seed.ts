@@ -613,6 +613,9 @@ export function buildDemoDataset(today: ISODate = toISODate(new Date())): DemoDa
           durationMinutes: Math.round((spec.durationMinutes ?? 45) + jitter(r, 6)),
           notes: null,
           completedAt: `${date}T18:40:00.000Z`,
+          isOwn: false,
+          name: null,
+          plan: null,
         });
         forgeEvents.push({
           id: `fe-str-${date}`,

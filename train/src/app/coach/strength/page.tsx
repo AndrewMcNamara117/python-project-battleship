@@ -31,7 +31,7 @@ export default async function StrengthLibraryPage({
     includeArchived: one('archived') === '1',
   };
 
-  const [templates, exercises, athletes] = await Promise.all([
+  const [templates, exercises, allExercises, athletes] = await Promise.all([
     // a movement pattern narrows the movement list, not the session list
     repo.listStrengthTemplates({ ...shared, category: one('category') }),
     repo.listStrengthExercises({
@@ -39,6 +39,7 @@ export default async function StrengthLibraryPage({
       category: one('category'),
       movementPattern: one('pattern') as MovementPattern | undefined,
     }),
+    repo.listStrengthExercises({ includeArchived: true }),
     repo.listAthletesForCoach(session.userId),
   ]);
 
@@ -56,20 +57,24 @@ export default async function StrengthLibraryPage({
         }
       />
 
-      <div className="mt-7">
-        <LibraryFilters
-          categories={Object.entries(STRENGTH_CATEGORY_LABELS).map(([value, label]) => ({ value, label }))}
-          extra={{
-            name: 'pattern',
-            label: 'patterns',
-            options: Object.entries(MOVEMENT_PATTERN_LABELS).map(([value, label]) => ({ value, label })),
-          }}
-        />
-      </div>
-
       <StrengthLibrary
         templates={templates}
         exercises={exercises}
+        allExercises={allExercises}
+        filters={
+          <div className="mt-7">
+            <LibraryFilters
+              categories={Object.entries(STRENGTH_CATEGORY_LABELS).map(([value, label]) => ({ value, label }))}
+              extra={{
+                name: 'pattern',
+                label: 'patterns',
+                options: Object.entries(MOVEMENT_PATTERN_LABELS).map(([value, label]) => ({ value, label })),
+              }}
+            />
+          </div>
+        }
+        startNew={one('new') === '1'}
+        forAthleteId={athletes.find((a) => a.id === one('for'))?.id}
         coachId={session.userId}
         athletes={athletes.map((a) => ({ id: a.id, name: a.fullName }))}
       />

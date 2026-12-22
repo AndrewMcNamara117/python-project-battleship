@@ -150,11 +150,11 @@ export function StrengthExerciseEditor({
             />
           </div>
 
-          <Field label="Visibility" hint="Shared means other coaches can use it. Only you can edit it.">
+          <Field label="Visibility" hint="Shared means your clients can pick it and other coaches can use it. Only you can edit it.">
             {(p) => (
               <Select {...p} value={form.visibility} onChange={update('visibility')}>
                 <option value="private">Private to me</option>
-                <option value="shared">Shared with coaches</option>
+                <option value="shared">Shared</option>
               </Select>
             )}
           </Field>

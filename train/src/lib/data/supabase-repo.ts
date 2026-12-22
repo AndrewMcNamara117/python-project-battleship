@@ -397,6 +397,9 @@ export class SupabaseRepo implements IronMilesRepo {
     durationMinutes: r.duration_minutes,
     notes: r.notes,
     completedAt: r.completed_at,
+    isOwn: r.is_own ?? false,
+    name: r.name ?? null,
+    plan: r.plan ?? null,
   });
 
   private toRace = (r: any): Race => ({
@@ -1043,17 +1046,20 @@ export class SupabaseRepo implements IronMilesRepo {
   async saveStrengthSession(session: StrengthSession): Promise<StrengthSession> {
     // The session player names a session `ss-<athlete>-<date>` until it has
     // been saved once. That is not a uuid, so it cannot be written as one:
-    // resolve it to the row already saved for that day, or let Postgres mint one.
+    // resolve it to the row already saved for it, or let Postgres mint one.
+    // An athlete's own workout is always new here — a day may hold several.
     let id: string | undefined = session.id;
-    if (!UUID_RE.test(id)) {
-      let q = this.db.from('strength_sessions').select('id').eq('athlete_id', session.athleteId).eq('date', session.date);
+    if (!UUID_RE.test(id) && session.isOwn) id = undefined;
+    else if (!UUID_RE.test(id)) {
+      let q = this.db.from('strength_sessions').select('id').eq('athlete_id', session.athleteId).eq('is_own', false);
       // the prescribed session it belongs to, when there is one: that is what
-      // identifies it, whether or not it came from a library template
+      // identifies it, whether or not it came from a library template — and
+      // whatever day it was started on, since a session can be moved
       q = session.scheduledWorkoutId
         ? q.eq('scheduled_workout_id', session.scheduledWorkoutId)
         : session.templateId
-          ? q.eq('template_id', session.templateId)
-          : q.is('scheduled_workout_id', null);
+          ? q.eq('date', session.date).eq('template_id', session.templateId)
+          : q.eq('date', session.date).is('scheduled_workout_id', null);
       const { data: existing, error: lookupError } = await q.limit(1).maybeSingle();
       if (lookupError && lookupError.code !== 'PGRST116') throw new Error(lookupError.message);
       id = existing?.id ?? undefined;
@@ -1071,6 +1077,9 @@ export class SupabaseRepo implements IronMilesRepo {
         duration_minutes: session.durationMinutes,
         notes: session.notes,
         completed_at: session.completedAt,
+        is_own: session.isOwn,
+        name: session.name,
+        plan: session.plan,
       })
       .select('*')
       .single();
@@ -2351,7 +2360,7 @@ export class SupabaseRepo implements IronMilesRepo {
 
   listStrengthTemplates(query?: LibraryQuery) {
     return this.rows(
-      this.applyLibraryQuery(this.db.from('strength_templates').select('*'), query, 'name,description'),
+      this.applyLibraryQuery(this.db.from('strength_templates').select('*, template_components(*)'), query, 'name,description'),
       this.toStrengthTemplate,
     );
   }

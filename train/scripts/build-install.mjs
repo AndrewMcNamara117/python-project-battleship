@@ -19,6 +19,27 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATIONS = join(ROOT, 'supabase', 'migrations');
 export const INSTALL = join(ROOT, 'supabase', 'install', 'install.sql');
 
+/**
+ * Give each enum all its values where it is created.
+ *
+ * Before Postgres 17 a value added to an enum cannot be used until the
+ * transaction that added it commits — and this file is one transaction, so
+ * the seed that first uses 'taper' failed the whole install. The later
+ * `add value if not exists` lines stay, and do nothing.
+ */
+function foldEnumValues(sql) {
+  for (const [, type, value, after] of sql.matchAll(
+    /^alter type (\w+) add value if not exists '(\w+)'(?:\s+after '(\w+)')?;/gm)) {
+    let created = false;
+    sql = sql.replace(new RegExp(`(create type ${type}\\s+as enum\\s*\\()([^)]*)(\\))`), (_, open, values, close) => {
+      created = true;
+      return open + (after ? values.replace(`'${after}'`, `'${after}', '${value}'`) : `${values.trimEnd()}, '${value}'`) + close;
+    });
+    if (!created) throw new Error(`cannot find where enum ${type} is created`);
+  }
+  return sql;
+}
+
 export function build() {
   const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
   const head = `-- ============================================================
@@ -43,7 +64,7 @@ begin;
     .map((f) => `\n-- ======================= ${f} =======================\n\n`
       + readFileSync(join(MIGRATIONS, f), 'utf8').trimEnd() + '\n')
     .join('');
-  return head + body + '\ncommit;\n';
+  return head + foldEnumValues(body) + '\ncommit;\n';
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
