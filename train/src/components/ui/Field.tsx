@@ -155,12 +155,15 @@ export function ScaleInput({
   lowLabel,
   highLabel,
   ariaLabel,
+  compact = false,
 }: {
   value: number;
   onChange: (v: number) => void;
   lowLabel: string;
   highLabel: string;
   ariaLabel: string;
+  /** The caller has already said what the ends mean. */
+  compact?: boolean;
 }) {
   return (
     <div>
@@ -189,10 +192,12 @@ export function ScaleInput({
           );
         })}
       </div>
+      {!compact && (
       <div className="mt-2 flex justify-between">
         <span className="text-[10px] uppercase tracking-[0.16em] text-ink-tertiary">{lowLabel}</span>
         <span className="text-[10px] uppercase tracking-[0.16em] text-ink-tertiary">{highLabel}</span>
       </div>
+      )}
     </div>
   );
 }

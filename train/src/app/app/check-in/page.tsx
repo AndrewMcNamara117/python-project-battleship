@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
 import { AppPage, PageHeader } from '@/components/app/PageHeader';
-import { ForgeMessageCard } from '@/components/app/ForgeMessageCard';
 import { WellbeingSmallMultiples } from '@/components/charts/TrainingCharts';
 import { Rise } from '@/components/motion/Rise';
 import { Badge } from '@/components/ui/Badge';
+import { More } from '@/components/ui/More';
 import { Panel, PanelHeader } from '@/components/ui/Panel';
 import { loadAthleteContext } from '@/lib/app-data';
 import { wellbeingSeries } from '@/lib/domain/analytics';
 import { attentionLabel } from '@/lib/domain/checkin-rules';
 import { addDays, formatDayMonth, startOfWeek } from '@/lib/domain/dates';
-import { weeklySummary } from '@/lib/forge/assistant';
 import { CheckInForm } from './CheckInForm';
 
 export const metadata: Metadata = { title: 'Weekly check-in' };
@@ -20,57 +19,27 @@ export default async function CheckInPage() {
   // you check in on the week that is ending, so Monday–Sunday just gone
   const reviewWeek = startOfWeek(ctx.today);
   const existing = ctx.checkins.find((c) => c.weekStart === reviewWeek) ?? null;
-  const history = ctx.checkins.filter((c) => c.weekStart !== reviewWeek).slice(0, 6);
+  const history = ctx.checkins.filter((c) => c.weekStart !== reviewWeek).slice(0, 4);
 
-  const summary = weeklySummary({
-    profile: ctx.profile,
-    today: ctx.today,
-    week: ctx.week,
-    todaySessions: ctx.todaySessions,
-    completedThisWeek: ctx.completedThisWeek,
-    lastCheckIn: ctx.checkins[0] ?? null,
-    race: ctx.race,
-    daysToRace: ctx.daysToRace,
-    goalName: ctx.race?.name ?? null,
-  });
 
   return (
     <AppPage>
       <PageHeader
         eyebrow={`Week of ${formatDayMonth(reviewWeek)} – ${formatDayMonth(addDays(reviewWeek, 6))}`}
         title="Weekly check-in"
-        lead="Seven scores and six questions. It takes two minutes and it is the part a watch cannot see."
-        action={existing ? <Badge tone="green">Submitted</Badge> : <Badge tone="neutral">Open</Badge>}
+        lead="Two minutes, once a week. Honest beats good."
+        action={existing ? <Badge tone="green">Submitted</Badge> : undefined}
       />
 
-      <div className="mt-8 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+      <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
         <div>
           <CheckInForm weekStart={reviewWeek} existing={existing} />
         </div>
 
         <div className="space-y-5">
-          <Rise>
-            <ForgeMessageCard message={summary} />
-          </Rise>
-
-          <Rise delay={60}>
-            <Panel className="p-6">
-              <PanelHeader label="How this is used" />
-              <p className="mt-4 text-[13px] leading-relaxed text-muted">
-                A small set of rules reads your scores and your words — repeated soreness, poor
-                sleep, low motivation, missed sessions, or pain described in free text. If anything
-                trips, your check-in moves to the top of your coach&apos;s queue.
-              </p>
-              <p className="mt-4 text-[13px] leading-relaxed text-muted">
-                It is a routing tool, not a clinical one. It never diagnoses anything and it never
-                replaces seeing someone qualified.
-              </p>
-            </Panel>
-          </Rise>
-
-          {ctx.checkins.length > 0 && (
+          {history.length > 0 && (
             <Rise delay={100}>
-              <Panel className="p-6">
+              <Panel className="p-5 sm:p-6">
                 <PanelHeader label="Recent check-ins" />
                 <ul className="mt-4 space-y-4">
                   {history.map((c) => (
@@ -103,18 +72,19 @@ export default async function CheckInPage() {
         </div>
       </div>
 
-      {ctx.checkins.length > 1 && (
-        <section className="mt-12">
-          <Rise>
-            <Panel className="p-6 sm:p-8">
-              <PanelHeader label="Your trends" />
-              <div className="mt-8">
-                <WellbeingSmallMultiples data={wellbeingSeries(ctx.checkins)} />
-              </div>
-            </Panel>
-          </Rise>
-        </section>
-      )}
+      <div className="mt-4">
+        {ctx.checkins.length > 1 && (
+          <More label="Your trends" className="border-t border-hairline">
+            <WellbeingSmallMultiples data={wellbeingSeries(ctx.checkins)} />
+          </More>
+        )}
+        <More label="How this is used" className="border-t border-hairline">
+          <p className="max-w-[62ch] text-[14px] leading-relaxed text-ink-secondary">
+            Repeated soreness, poor sleep, low motivation, missed sessions or any mention of pain moves your check-in to
+            the top of your coach&apos;s list. It never diagnoses anything, and it never replaces seeing someone qualified.
+          </p>
+        </More>
+      </div>
     </AppPage>
   );
 }

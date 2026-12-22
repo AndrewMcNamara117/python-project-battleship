@@ -29,6 +29,8 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1200 } });
   await ctx.addCookies([{ name: 'im_demo_session', value: 'coach', domain: 'localhost', path: '/' }]);
   const p = await ctx.newPage();
+  // the week tools are folded away until asked for
+  const openWeekTools = () => p.locator('summary', { hasText: 'Shift, swap or adjust' }).click();
   const errors = [];
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
@@ -36,6 +38,7 @@ try {
 
   await p.goto(ATHLETE, { waitUntil: 'networkidle' });
   await p.waitForTimeout(1500);
+  await openWeekTools();
 
   const panel = p.locator('.im-panel').filter({ hasText: 'Shift sessions' }).first();
   check('the coach sees the week they are in', await panel.count() > 0);
@@ -99,6 +102,7 @@ try {
 
   await p.goto(ATHLETE, { waitUntil: 'networkidle' });
   await p.waitForTimeout(1200);
+  await openWeekTools();
   const panel2 = p.locator('.im-panel').filter({ hasText: 'Shift sessions' }).first();
   const historyButton = panel2.getByRole('button', { name: /History · \d+ change/i }).first();
   check('a changed session offers its history', await historyButton.count() > 0);
@@ -118,6 +122,7 @@ try {
 
   await p.goto(ATHLETE, { waitUntil: 'networkidle' });
   await p.waitForTimeout(1200);
+  await openWeekTools();
   const panel3 = p.locator('.im-panel').filter({ hasText: 'Shift sessions' }).first();
 
   await panel3.getByLabel('Days to shift by').fill('2');
@@ -143,6 +148,7 @@ try {
   const beforeApply = await panel3.locator('li').allTextContents();
   await p.goto(ATHLETE, { waitUntil: 'networkidle' });
   await p.waitForTimeout(1200);
+  await openWeekTools();
   const reread = await p.locator('.im-panel').filter({ hasText: 'Shift sessions' }).first()
     .locator('li').allTextContents();
   check('previewing wrote nothing',
@@ -164,6 +170,7 @@ try {
 
   await p.goto(ATHLETE, { waitUntil: 'networkidle' });
   await p.waitForTimeout(1200);
+  await openWeekTools();
   const panel5 = p.locator('.im-panel').filter({ hasText: 'Shift sessions' }).first();
   await panel5.getByLabel('Volume adjustment').selectOption('80');
   await panel5.getByRole('button', { name: /^Preview$/ }).nth(1).click();

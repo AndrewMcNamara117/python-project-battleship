@@ -6,6 +6,7 @@ import { SessionHistory } from './SessionHistory';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Field';
+import { More } from '@/components/ui/More';
 import { Panel } from '@/components/ui/Panel';
 import {
   applyShift, applyVolume, moveSession, previewShift, previewVolume, swapSessions,
@@ -137,7 +138,8 @@ export function WeekAdaptation({
       </ol>
 
       {/* week-level moves */}
-      <div className="mt-6 grid gap-5 border-t border-hairline pt-5 sm:grid-cols-2">
+      <More label="Shift, swap or adjust the week" className="mt-3 border-t border-hairline">
+      <div className="grid gap-5 pb-3 sm:grid-cols-2">
         <div>
           <p className="im-micro">Shift sessions</p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -248,6 +250,7 @@ export function WeekAdaptation({
           </div>
         )}
       </div>
+      </More>
 
       {preview && summary && (
         <div className="mt-5 border-t border-hairline pt-5">

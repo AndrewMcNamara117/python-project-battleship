@@ -164,7 +164,8 @@ try {
     const c = await ctx('coach');
     const p = await c.newPage();
     await p.goto(`${BASE}/coach/athletes/demo-athlete-andrew`, { waitUntil: 'networkidle' });
-    const body = await p.locator('body').innerText();
+    // logs live under the Progress tab; textContent reads every tab
+    const body = (await p.locator('main').textContent()) ?? '';
     step(9, 'coach sees the logged distance', body.includes('8.4'));
     step(10, 'coach sees the session marked completed', /completed/i.test(body));
     await c.close();
@@ -180,6 +181,7 @@ try {
     await scales.nth(2).locator('button[aria-label="9 out of 10"]').click(); // soreness
     await scales.nth(1).locator('button[aria-label="3 out of 10"]').click(); // sleep
     await p.fill('textarea[name="painOrNiggles"]', 'Left calf has been sore and it is worsening after runs.');
+    await p.locator('summary', { hasText: 'Add more' }).click();
     await p.fill('textarea[name="wentWell"]', 'Got every session done.');
     await p.locator('button[type="submit"]').first().click();
     await p.waitForSelector('text=/Submitted|Please read this/i', { timeout: 15000 });

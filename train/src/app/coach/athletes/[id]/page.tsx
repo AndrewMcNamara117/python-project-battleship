@@ -10,7 +10,6 @@ import {
   PaceChart,
   WellbeingSmallMultiples,
 } from '@/components/charts/TrainingCharts';
-import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal';
 import { Badge } from '@/components/ui/Badge';
 import { More } from '@/components/ui/More';
 import { Panel, PanelHeader } from '@/components/ui/Panel';
@@ -23,9 +22,10 @@ import {
   wellbeingSeries,
 } from '@/lib/domain/analytics';
 import { attentionLabel } from '@/lib/domain/checkin-rules';
-import { addDays, daysBetween, endOfWeek, formatDate, formatDayMonth, startOfWeek, toISODate, WEEKDAY_LABELS, weekDates } from '@/lib/domain/dates';
+import { addDays, daysBetween, endOfWeek, formatDayMonth, startOfWeek, toISODate, WEEKDAY_LABELS, weekDates } from '@/lib/domain/dates';
 import { totalScore } from '@/lib/domain/forge-score';
 import { EVENT_TYPE_LABELS } from '@/lib/domain/types';
+import { AthleteTabs } from './AthleteTabs';
 import { CoachNoteForm, CheckInResponder } from './CoachControls';
 import { SessionEditor } from './SessionEditor';
 import { SaveAsTemplate } from '@/components/programme/SaveAsTemplate';
@@ -126,6 +126,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
   const latestCheckIn = checkins[0] ?? null;
   const daysToRace = race ? daysBetween(today, race.date) : goal ? daysBetween(today, goal.targetDate) : null;
   const days = weekDates(weekStart);
+  const adapting = currentWeek?.startDate === weekStart && weekSessions.length > 0;
 
   return (
     <AppPage>
@@ -134,7 +135,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
         title={profile.fullName}
         lead={
           program
-            ? `${program.name} · ${formatDate(program.startDate, { day: 'numeric', month: 'short', year: 'numeric' })} → ${formatDate(program.endDate, { day: 'numeric', month: 'short', year: 'numeric' })}`
+            ? program.name
             : 'No active programme.'
         }
         action={
@@ -157,66 +158,30 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
         }
       />
 
-      {/* Below lg the two columns stack into one long page: the athlete's
-          check-in, notes and messages sat ten thousand pixels down, under the
-          charts. A row of jumps keeps every part one tap away. */}
-      <nav
-        aria-label="On this page"
-        className="sticky top-14 z-20 -mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-line bg-onyx/95 px-4 sm:-mx-5 sm:px-5 py-2 backdrop-blur lg:hidden"
-      >
-        {[
-          ['#week', 'Week'],
-          ['#sessions', 'Sessions'],
-          ['#data', 'Data'],
-          ...(latestCheckIn ? [['#checkins', 'Check-in']] : []),
-          ['#notes', 'Notes'],
-          ['#messages', 'Messages'],
-        ].map(([href, label]) => (
-          <a
-            key={href}
-            href={href}
-            className="im-micro shrink-0 rounded-xs px-3 py-2 text-muted transition-colors hover:text-white focus-visible:text-white"
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      <RevealGroup className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        <RevealItem>
-          <StatCard
-            label="Block adherence"
-            value={blockAdherence.pct}
-            suffix="%"
-            meter={blockAdherence.pct / 100}
-            note={`${blockAdherence.completed} of ${blockAdherence.prescribed} sessions.`}
-          />
-        </RevealItem>
-        <RevealItem>
-          <StatCard label="Consistency" value={consistency(buckets)} suffix="%" meter={consistency(buckets) / 100} />
-        </RevealItem>
-        <RevealItem>
-          <StatCard
-            label="Load ratio"
-            value={load.ratio ?? 0}
-            decimals={2}
-            note={load.ratio == null ? 'Needs four weeks of scored sessions.' : 'This week against the last four.'}
-          />
-        </RevealItem>
-        <RevealItem>
-          <StatCard label="Forge Score" value={totalScore(forgeEvents)} />
-        </RevealItem>
-      </RevealGroup>
-
-      <div className="mt-6 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-        <div className="min-w-0 space-y-5">
-          <Reveal>
-            <span id="week" className="block scroll-mt-28" />
-            <Panel className="p-6 sm:p-8">
+      <AthleteTabs
+        tabs={[
+          {
+            id: 'plan',
+            label: 'Plan',
+            panel: (
+              <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+                <div className="min-w-0 space-y-4">
+                  {/* the adaptable week lists the same seven days, so only one of them is shown */}
+                  {adapting && currentWeek ? (
+              <WeekAdaptation
+                athleteId={id}
+                weekStart={currentWeek.startDate}
+                weekNo={currentWeek.programWeekNo}
+                sessions={weekSessions}
+                checkIn={checkInContext}
+                programmeEnd={program!.endDate}
+              />
+                  ) : (
+            <Panel className="p-5 sm:p-6">
               <PanelHeader label="This week" />
               {/* a day per row: a seven-column grid needed 700px in a column
                   half that wide, so it scrolled sideways and cut every name */}
-              <ul className="mt-5 divide-y divide-line">
+              <ul className="mt-3 divide-y divide-line">
                 {days.map((d, i) => {
                   const sessions = week.filter((w) => w.date === d);
                   return (
@@ -241,10 +206,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
                 })}
               </ul>
             </Panel>
-          </Reveal>
-
-          <Reveal delay={0.05}>
-            <span id="sessions" className="block scroll-mt-28" />
+                  )}
             <Panel className="px-5 py-1.5">
             <More label="Edit sessions">
             <SessionEditor
@@ -255,127 +217,10 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
             />
             </More>
             </Panel>
-            {extraction && <SaveAsTemplate preview={extraction} athleteId={id} />}
-          </Reveal>
-
-          {currentWeek && weekSessions.length > 0 && (
-            <Reveal delay={0.055}>
-              <WeekAdaptation
-                athleteId={id}
-                weekStart={currentWeek.startDate}
-                weekNo={currentWeek.programWeekNo}
-                sessions={weekSessions}
-                checkIn={checkInContext}
-                programmeEnd={program!.endDate}
-              />
-            </Reveal>
-          )}
-
-          <Reveal delay={0.06}>
-            <span id="data" className="block scroll-mt-28" />
-            <Panel className="p-6 sm:p-8">
-              <MileageChart data={buckets} />
-            </Panel>
-          </Reveal>
-
-          <More label="Long run, pace and heart rate">
-          <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-            <Reveal delay={0.08}>
-              <Panel className="h-full p-6 sm:p-8">
-                <LongRunChart data={buckets} height={180} />
-              </Panel>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <Panel className="h-full p-6 sm:p-8">
-                <PaceChart data={buckets} height={180} />
-              </Panel>
-            </Reveal>
-            <Reveal delay={0.12}>
-              <Panel className="h-full p-6 sm:p-8">
-                <HeartRateChart data={buckets} height={180} />
-              </Panel>
-            </Reveal>
-            <Reveal delay={0.14}>
-              <Panel className="h-full p-6 sm:p-8">
-                <PanelHeader label="Recent sessions" />
-                <ul className="mt-5 space-y-3">
-                  {completed.slice(0, 6).map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-4 border-b border-line pb-3 last:border-b-0">
-                      <span className="im-mono text-[11px] text-muted-2">{formatDayMonth(c.date)}</span>
-                      <span className="im-mono text-[12px]">
-                        {c.actualDistanceKm ?? '—'} km · RPE {c.rpe ?? '—'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-            </Reveal>
-          </div>
-          </More>
-
-          <div className="grid min-w-0 gap-6">
-            <Reveal delay={0.145}>
-              <TrainingLoad load={load} audience="coach" />
-            </Reveal>
-            <Reveal delay={0.148}>
-              <PersonalRecords
-                activities={activities}
-                units={profile.units}
-                hrefFor={(a) => `/coach/athletes/${id}/activities/${a}`}
-              />
-            </Reveal>
-          </div>
-
-          <Reveal delay={0.149}>
-            <LiftLog sessions={gym} names={liftNames} />
-          </Reveal>
-
-          <Reveal delay={0.15}>
-            <Panel className="p-6 sm:p-8">
-              <PanelHeader label="From the watch" />
-              {activities.length ? (
-                <div className="mt-5">
-                  <ActivityList
-                    activities={activities.slice(0, 8)}
-                    units={profile.units}
-                    hrefFor={(a) => `/coach/athletes/${id}/activities/${a.id}`}
-                  />
+                  {extraction && <SaveAsTemplate preview={extraction} athleteId={id} />}
                 </div>
-              ) : (
-                <p className="mt-4 text-[13px] text-ink-secondary">
-                  No watch files imported yet. Their manual logs are above.
-                </p>
-              )}
-            </Panel>
-          </Reveal>
-
-          <Reveal delay={0.16}>
-            <Panel className="p-6 sm:p-8">
-              <PanelHeader label="Wellbeing trend" />
-              <div className="mt-8">
-                <WellbeingSmallMultiples data={wellbeingSeries(checkins)} />
-              </div>
-            </Panel>
-          </Reveal>
-        </div>
-
-        <div className="min-w-0 space-y-5">
-          <Reveal delay={0.02}>
-            <AthleteContext
-              profile={profile}
-              units={profile.units}
-              control={
-                <CoachingContextControl
-                  athleteId={id}
-                  phase={profile.trainingPhase}
-                  experience={profile.experienceLevel}
-                />
-              }
-            />
-          </Reveal>
-
-          <Reveal delay={0.04}>
-            <Panel className="p-6">
+                <div className="min-w-0 space-y-4">
+            <Panel className="p-5 sm:p-6">
               <PanelHeader label="Goal" />
               {goal ? (
                 <>
@@ -393,13 +238,174 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
                 <p className="mt-4 text-[14px] text-muted">No goal recorded.</p>
               )}
             </Panel>
-          </Reveal>
+                  <More label={`About ${profile.fullName.split(' ')[0]}`} className="border-t border-hairline">
+            <AthleteContext
+              profile={profile}
+              units={profile.units}
+              control={
+                <CoachingContextControl
+                  athleteId={id}
+                  phase={profile.trainingPhase}
+                  experience={profile.experienceLevel}
+                />
+              }
+            />
+                  </More>
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'progress',
+            label: 'Progress',
+            panel: (
+              <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          <StatCard
+            label="Block adherence"
+            value={blockAdherence.pct}
+            suffix="%"
+            meter={blockAdherence.pct / 100}
+            note={`${blockAdherence.completed} of ${blockAdherence.prescribed} sessions.`}
+          />
+          <StatCard label="Consistency" value={consistency(buckets)} suffix="%" meter={consistency(buckets) / 100} />
+          <StatCard
+            label="Load ratio"
+            value={load.ratio ?? 0}
+            decimals={2}
+            note={load.ratio == null ? 'Needs four weeks of scored sessions.' : 'This week against the last four.'}
+          />
+          <StatCard label="Forge Score" value={totalScore(forgeEvents)} />
+      </div>
+                <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
+                  <Panel className="p-5 sm:p-6">
+                    <MileageChart data={buckets} height={200} />
+                  </Panel>
+                  <LiftLog sessions={gym} names={liftNames} />
+                </div>
+            <Panel className="p-5 sm:p-6">
+              <PanelHeader label="Recent runs" />
+              {activities.length ? (
+                <div className="mt-3 -mx-3">
+                  <ActivityList
+                    activities={activities.slice(0, 5)}
+                    units={profile.units}
+                    hrefFor={(a) => `/coach/athletes/${id}/activities/${a.id}`}
+                  />
+                </div>
+              ) : (
+                <p className="mt-4 text-[13px] text-ink-secondary">
+                  No watch files imported yet. Their manual logs are above.
+                </p>
+              )}
+            </Panel>
 
-          {latestCheckIn && (
-            <Reveal delay={0.08}>
-              {/* the roster and the check-in emails link here */}
-              <span id="checkins" className="block scroll-mt-28" />
-              <Panel className="p-6" edge={latestCheckIn.attentionLevel !== 'none'}>
+                <More label="Pace, heart rate and long runs" className="border-t border-hairline">
+                  <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+              <Panel className="h-full p-5 sm:p-6">
+                <LongRunChart data={buckets} height={180} />
+              </Panel>
+              <Panel className="h-full p-5 sm:p-6">
+                <PaceChart data={buckets} height={180} />
+              </Panel>
+              <Panel className="h-full p-5 sm:p-6">
+                <HeartRateChart data={buckets} height={180} />
+              </Panel>
+              <Panel className="h-full p-5 sm:p-6">
+                <PanelHeader label="Recent sessions" />
+                <ul className="mt-5 space-y-3">
+                  {completed.slice(0, 6).map((c) => (
+                    <li key={c.id} className="flex items-center justify-between gap-4 border-b border-line pb-3 last:border-b-0">
+                      <span className="im-mono text-[11px] text-muted-2">{formatDayMonth(c.date)}</span>
+                      <span className="im-mono text-[12px]">
+                        {c.actualDistanceKm ?? '—'} km · RPE {c.rpe ?? '—'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+                  </div>
+                </More>
+                <More label="Training load and records" className="border-t border-hairline">
+                  <div className="grid min-w-0 gap-4">
+                    <TrainingLoad load={load} audience="coach" />
+                    <PersonalRecords
+                      activities={activities}
+                      units={profile.units}
+                      hrefFor={(a) => `/coach/athletes/${id}/activities/${a}`}
+                    />
+                  </div>
+                </More>
+                <More label="Wellbeing over time" className="border-t border-hairline">
+                  <WellbeingSmallMultiples data={wellbeingSeries(checkins)} />
+                </More>
+              </div>
+            ),
+          },
+          {
+            id: 'messages',
+            label: 'Messages',
+            waiting: Boolean(waiting) || Boolean(latestCheckIn && latestCheckIn.attentionLevel !== 'none' && !latestCheckIn.respondedAt),
+            panel: (
+              <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
+                <div className="min-w-0 space-y-4">
+            <div id="messages" className="scroll-mt-32">
+            <Panel className="p-5 sm:p-6">
+              <PanelHeader label="Messages" />
+              <ul className="mt-5 space-y-3.5">
+                {messages.slice(-4).map((m) => (
+                  <li key={m.id}>
+                    <p className="im-micro">{m.senderId === id ? profile.fullName : 'You'}</p>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{m.body}</p>
+                  </li>
+                ))}
+                {!messages.length && <p className="text-[13px] text-muted">No messages.</p>}
+              </ul>
+
+              {/* Reading a message on this page and having nowhere to answer it
+                  was the whole reason a coach ended up back at the list. */}
+              {waiting && (
+                <ReplyToAthlete
+                  athleteId={id}
+                  athleteName={profile.fullName}
+                  waited={waitedFor(waiting.waitingSince, now)}
+                  latest={waiting.latest}
+                  unanswered={waiting.unanswered}
+                />
+              )}
+            </Panel>
+            </div>
+                  <div>
+            <span id="notes" className="block scroll-mt-32" />
+            <Panel className="p-5 sm:p-6">
+              <PanelHeader label="Coach notes" />
+              <ul className="mt-5 space-y-4">
+                {notes.map((n) => (
+                  <li key={n.id} className="border-b border-line pb-4 last:border-b-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="im-mono text-[11px] text-muted-2">
+                        {formatDayMonth(n.createdAt.slice(0, 10))}
+                      </span>
+                      <Badge tone={n.visibility === 'shared' ? 'green' : 'neutral'}>
+                        {n.visibility === 'shared' ? 'Shared' : 'Private'}
+                      </Badge>
+                    </div>
+                    <p className="mt-2.5 text-[13px] leading-relaxed text-white">{n.body}</p>
+                  </li>
+                ))}
+                {!notes.length && <p className="text-[13px] text-muted">No notes yet.</p>}
+              </ul>
+              <div className="mt-6 border-t border-line pt-5">
+                <CoachNoteForm athleteId={id} />
+              </div>
+            </Panel>
+                  </div>
+                </div>
+                {latestCheckIn && (
+                  <div className="order-first min-w-0 lg:order-none">
+                    {/* the roster and the check-in emails link here */}
+              <span id="checkins" className="block scroll-mt-32" />
+              <Panel className="p-5 sm:p-6" edge={latestCheckIn.attentionLevel !== 'none'}>
                 <PanelHeader
                   label={`Check-in · ${formatDayMonth(latestCheckIn.weekStart)}`}
                   action={
@@ -462,66 +468,13 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
                   />
                 </div>
               </Panel>
-            </Reveal>
-          )}
-
-          <Reveal delay={0.12}>
-            <span id="notes" className="block scroll-mt-28" />
-            <Panel className="p-6">
-              <PanelHeader label="Coach notes" />
-              <ul className="mt-5 space-y-4">
-                {notes.map((n) => (
-                  <li key={n.id} className="border-b border-line pb-4 last:border-b-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="im-mono text-[11px] text-muted-2">
-                        {formatDayMonth(n.createdAt.slice(0, 10))}
-                      </span>
-                      <Badge tone={n.visibility === 'shared' ? 'green' : 'neutral'}>
-                        {n.visibility === 'shared' ? 'Shared' : 'Private'}
-                      </Badge>
-                    </div>
-                    <p className="mt-2.5 text-[13px] leading-relaxed text-white">{n.body}</p>
-                  </li>
-                ))}
-                {!notes.length && <p className="text-[13px] text-muted">No notes yet.</p>}
-              </ul>
-              <div className="mt-6 border-t border-line pt-5">
-                <CoachNoteForm athleteId={id} />
+                  </div>
+                )}
               </div>
-            </Panel>
-          </Reveal>
-
-          <Reveal delay={0.16}>
-            {/* the anchor the waiting-reply signal points at */}
-            <div id="messages" className="scroll-mt-24">
-            <Panel className="p-6">
-              <PanelHeader label="Recent messages" />
-              <ul className="mt-5 space-y-3.5">
-                {messages.slice(-4).map((m) => (
-                  <li key={m.id}>
-                    <p className="im-micro">{m.senderId === id ? profile.fullName : 'You'}</p>
-                    <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{m.body}</p>
-                  </li>
-                ))}
-                {!messages.length && <p className="text-[13px] text-muted">No messages.</p>}
-              </ul>
-
-              {/* Reading a message on this page and having nowhere to answer it
-                  was the whole reason a coach ended up back at the list. */}
-              {waiting && (
-                <ReplyToAthlete
-                  athleteId={id}
-                  athleteName={profile.fullName}
-                  waited={waitedFor(waiting.waitingSince, now)}
-                  latest={waiting.latest}
-                  unanswered={waiting.unanswered}
-                />
-              )}
-            </Panel>
-            </div>
-          </Reveal>
-        </div>
-      </div>
+            ),
+          },
+        ]}
+      />
     </AppPage>
   );
 }
