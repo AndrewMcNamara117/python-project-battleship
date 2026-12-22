@@ -7,6 +7,7 @@ import { checkInSchema, logWorkoutSchema, messageSchema } from '@/lib/validation
 import { triageCheckIn } from '@/lib/domain/checkin-rules';
 import { countsForAdherence } from '@/lib/domain/analytics';
 import { addDays, startOfWeek, toISODate } from '@/lib/domain/dates';
+import { cleanLogs } from '@/lib/domain/strength-log';
 import type { StrengthSetLog } from '@/lib/domain/types';
 
 export interface Result {
@@ -200,9 +201,9 @@ export async function saveStrengthProgress(
     templateId: scheduledTemplate,
     date,
     status: complete && !tooEarly ? 'completed' : 'scheduled',
-    logs,
+    logs: cleanLogs(logs),
     durationMinutes,
-    notes,
+    notes: notes?.slice(0, 2000) ?? null,
     completedAt: complete && !tooEarly ? new Date().toISOString() : null,
   });
 

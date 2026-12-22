@@ -7,9 +7,18 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Field, ScaleInput, Textarea } from '@/components/ui/Field';
 import { Panel, PanelHeader } from '@/components/ui/Panel';
-import { formatDuration } from '@/lib/domain/dates';
+import { formatDayMonth, formatDuration } from '@/lib/domain/dates';
 import type { StrengthExercise, StrengthSetLog, StrengthTemplate } from '@/lib/domain/types';
 import { effortLabel } from '@/lib/domain/plain';
+import {
+  describeSet,
+  isNewBest,
+  parseReps,
+  parseWeight,
+  prescribedReps,
+  volumeKg,
+  type LiftHistory,
+} from '@/lib/domain/strength-log';
 
 interface SetKey {
   exerciseId: string;
@@ -20,7 +29,8 @@ interface SetKey {
  * STRENGTH SESSION PLAYER — built for runners, not for a gym floor.
  *
  * One exercise on screen at a time, sets ticked as they are done, a rest timer
- * that starts itself, and RPE captured per set. Progress saves to the server as
+ * that starts itself, and weight, reps and RPE captured per set, with last
+ * time's numbers offered so a repeat set is one tap. Progress saves to the server as
  * sets complete, so closing the app mid-session loses nothing.
  *
  * What makes it a runner's tool rather than a generic tracker: every exercise
@@ -43,6 +53,8 @@ const MOVEMENT_PURPOSE: Record<string, string> = {
   mobility: 'Range you can actually use at pace.',
   rehab: 'Prescribed to keep you on the road.',
 };
+const draftKey = (k: SetKey) => `${k.exerciseId}:${k.setIndex}`;
+
 export function SessionPlayer({
   template,
   exercises,
@@ -50,6 +62,9 @@ export function SessionPlayer({
   date,
   initialLogs,
   initialComplete,
+  initialNotes,
+  initialMinutes,
+  history,
 }: {
   template: StrengthTemplate;
   exercises: StrengthExercise[];
@@ -57,11 +72,18 @@ export function SessionPlayer({
   date: string;
   initialLogs: StrengthSetLog[];
   initialComplete: boolean;
+  initialNotes: string | null;
+  initialMinutes: number | null;
+  /** Last time and best, by exercise. */
+  history: Record<string, LiftHistory>;
 }) {
   const [index, setIndex] = useState(0);
   const [logs, setLogs] = useState<StrengthSetLog[]>(initialLogs);
   const [complete, setComplete] = useState(initialComplete);
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(initialNotes ?? '');
+  // what is being typed, until it is read into a log
+  const [drafts, setDrafts] = useState<Record<string, { weight?: string; reps?: string }>>({});
+  const [inputError, setInputError] = useState<string | null>(null);
   const [restLeft, setRestLeft] = useState<number | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -69,9 +91,12 @@ export function SessionPlayer({
   // set on the first interaction rather than during render — Date.now() in a
   // render body is impure and would differ between server and client
   const startedAt = useRef<number | null>(null);
+  // the time it took, once finished: correcting a weight later must not reset it
+  const finishedMinutes = useRef<number | null>(initialMinutes);
 
   const block = template.blocks[index];
   const exercise = exercises.find((e) => e.id === block?.exerciseId);
+  const past = block ? history[block.exerciseId] : undefined;
   const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
   const totalSets = template.blocks.reduce((a, b) => a + b.sets, 0);
@@ -91,7 +116,9 @@ export function SessionPlayer({
   function persist(nextLogs: StrengthSetLog[], done: boolean) {
     start(async () => {
       startedAt.current ??= Date.now();
-      const minutes = Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
+      const minutes =
+        finishedMinutes.current ?? Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
+      if (done) finishedMinutes.current = minutes;
       const result = await saveStrengthProgress(
         scheduledWorkoutId,
         template.id,
@@ -105,23 +132,71 @@ export function SessionPlayer({
     });
   }
 
-  function toggleSet(key: SetKey, rpe: number | null) {
+  /** What the boxes offer when empty: the set before this one, else the same set last time. */
+  function suggested(key: SetKey, prescribed: string) {
+    const before = logs
+      .filter((l) => l.exerciseId === key.exerciseId && l.completed && l.setIndex < key.setIndex)
+      .sort((a, b) => b.setIndex - a.setIndex)[0];
+    const lastSets = history[key.exerciseId]?.last?.sets ?? [];
+    const last = lastSets.find((l) => l.setIndex === key.setIndex) ?? lastSets.at(-1);
+    const from = before ?? last;
+    return { weightKg: from?.weightKg ?? null, reps: from?.reps ?? prescribedReps(prescribed) };
+  }
+
+  /** The numbers for a set as they stand, or null (with a message) if they cannot be read. */
+  function readSet(key: SetKey, prescribed: string, fill: boolean) {
+    const draft = drafts[draftKey(key)];
+    const entry = logAt(key);
+    const weight = draft?.weight === undefined ? undefined : parseWeight(draft.weight);
+    const reps = draft?.reps === undefined ? undefined : parseReps(draft.reps);
+    if (draft?.weight !== undefined && weight === undefined) {
+      setInputError('Enter the weight in kilos, like 60 or 82.5.');
+      return null;
+    }
+    if (draft?.reps !== undefined && reps === undefined) {
+      setInputError('Enter reps as a whole number.');
+      return null;
+    }
+    setInputError(null);
+    const offer = fill && !entry ? suggested(key, prescribed) : { weightKg: null, reps: null };
+    return {
+      weightKg: weight !== undefined ? weight : (entry?.weightKg ?? offer.weightKg),
+      reps: reps !== undefined ? reps : (entry?.reps ?? offer.reps),
+    };
+  }
+
+  function toggleSet(key: SetKey, rpe: number | null, prescribed: string) {
     startedAt.current ??= Date.now();
+    const values = readSet(key, prescribed, true);
+    if (!values) return;
     const existing = logAt(key);
     const next = existing
       ? logs.map((l) =>
           l.exerciseId === key.exerciseId && l.setIndex === key.setIndex
-            ? { ...l, completed: !l.completed, rpe: rpe ?? l.rpe }
+            ? { ...l, ...values, completed: !l.completed, rpe: rpe ?? l.rpe }
             : l,
         )
-      : [...logs, { ...key, reps: null, weightKg: null, rpe, completed: true }];
+      : [...logs, { ...key, ...values, rpe, completed: true }];
 
     setLogs(next);
-    persist(next, false);
+    persist(next, complete);
 
     // start the rest clock when a set is ticked on, not off
     const nowComplete = next.find((l) => l.exerciseId === key.exerciseId && l.setIndex === key.setIndex)?.completed;
     if (nowComplete && block?.restSeconds) setRestLeft(block.restSeconds);
+  }
+
+  /** Leaving a box on a finished set corrects it. An unfinished set waits for its tick. */
+  function commitEdit(key: SetKey, prescribed: string) {
+    const entry = logAt(key);
+    const values = readSet(key, prescribed, false);
+    if (!entry || !values) return;
+    if (values.weightKg === entry.weightKg && values.reps === entry.reps) return;
+    const next = logs.map((l) =>
+      l.exerciseId === key.exerciseId && l.setIndex === key.setIndex ? { ...l, ...values } : l,
+    );
+    setLogs(next);
+    persist(next, complete);
   }
 
   function finish() {
@@ -146,6 +221,11 @@ export function SessionPlayer({
             <PanelHeader label={`${template.name} · ${doneSets} of ${totalSets} sets`} />
             {complete && <Badge tone="green">Complete</Badge>}
           </div>
+          {volumeKg(logs) > 0 && (
+            <p className="im-mono mt-3 text-[12px] text-ink-secondary">
+              {volumeKg(logs).toLocaleString('en-IE')} kg lifted so far
+            </p>
+          )}
           <div className="mt-4 h-px w-full bg-steel">
             <motion.div
               className="h-px bg-mint"
@@ -231,34 +311,89 @@ export function SessionPlayer({
 
               {/* ---- sets ---- */}
               <div className="mt-8 border-t border-hairline pt-7">
-                <p className="im-micro">Mark each set as you finish it</p>
+                <p className="im-micro">Log each set, then tick it</p>
+                {past?.last && (
+                  <p className="im-mono mt-3 text-[12px] leading-relaxed text-ink-secondary">
+                    Last time ({formatDayMonth(past.last.date)}): {past.last.sets.map(describeSet).join(' · ')}
+                    {past.best && <span className="block">Best: {describeSet(past.best)}</span>}
+                  </p>
+                )}
                 <ul className="mt-4 space-y-2.5">
                   {Array.from({ length: block.sets }, (_, i) => {
-                    const entry = logAt({ exerciseId: block.exerciseId, setIndex: i });
+                    const key = { exerciseId: block.exerciseId, setIndex: i };
+                    const entry = logAt(key);
                     const done = Boolean(entry?.completed);
+                    const draft = drafts[draftKey(key)];
+                    const offer = suggested(key, block.reps);
+                    const edit = (part: 'weight' | 'reps', value: string) =>
+                      setDrafts((d) => ({ ...d, [draftKey(key)]: { ...d[draftKey(key)], [part]: value } }));
                     return (
-                      <li key={i}>
-                        <button
-                          type="button"
-                          aria-pressed={done}
-                          onClick={() => toggleSet({ exerciseId: block.exerciseId, setIndex: i }, block.rpeTarget)}
-                          className={`flex w-full items-center justify-between gap-4 rounded-xs border px-5 py-3.5 text-left transition-colors ${
-                            done
-                              ? 'border-mint bg-mint/10 text-ink-body'
-                              : 'border-hairline-strong text-ink-secondary hover:border-hairline-strong hover:text-ink-body'
-                          }`}
-                        >
-                          <span className="text-[13px] font-bold uppercase tracking-[0.12em]">
-                            Set {i + 1} · {block.reps}
+                      <li
+                        key={`${block.exerciseId}-${i}`}
+                        className={`rounded-xs border p-3 transition-colors ${
+                          done ? 'border-mint bg-mint/10' : 'border-hairline-strong'
+                        }`}
+                      >
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-ink-body">
+                            Set {i + 1}
                           </span>
-                          <span className="im-mono text-[12px]">
-                            {done ? `✓ Effort ${entry?.rpe ?? block.rpeTarget ?? '—'}/10` : 'Tap when done'}
+                          <span className="im-mono text-[11px] text-ink-tertiary">
+                            {entry && isNewBest(entry, past?.best ?? null) ? (
+                              <span className="font-bold text-mint">New best</span>
+                            ) : done ? (
+                              `Effort ${entry?.rpe ?? block.rpeTarget ?? '—'}/10`
+                            ) : (
+                              `Target ${block.reps}`
+                            )}
                           </span>
-                        </button>
+                        </div>
+                        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
+                          <SetInput
+                            unit="kg"
+                            inputMode="decimal"
+                            label={`Set ${i + 1} weight in kilos`}
+                            value={draft?.weight ?? entry?.weightKg?.toString() ?? ''}
+                            placeholder={offer.weightKg?.toString() ?? '–'}
+                            onChange={(v) => edit('weight', v)}
+                            onBlur={() => commitEdit(key, block.reps)}
+                          />
+                          <SetInput
+                            unit="reps"
+                            inputMode="numeric"
+                            label={`Set ${i + 1} reps`}
+                            value={draft?.reps ?? entry?.reps?.toString() ?? ''}
+                            placeholder={offer.reps?.toString() ?? '–'}
+                            onChange={(v) => edit('reps', v)}
+                            onBlur={() => commitEdit(key, block.reps)}
+                          />
+                          <button
+                            type="button"
+                            aria-pressed={done}
+                            aria-label={`Set ${i + 1} done`}
+                            onClick={() => toggleSet(key, block.rpeTarget, block.reps)}
+                            className={`h-12 w-14 rounded-xs border text-[18px] font-bold transition-colors ${
+                              done
+                                ? 'border-mint bg-mint text-mint-deep'
+                                : 'border-hairline-strong text-ink-secondary hover:border-mint hover:text-mint'
+                            }`}
+                          >
+                            ✓
+                          </button>
+                        </div>
                       </li>
                     );
                   })}
                 </ul>
+                {inputError && (
+                  <p role="alert" className="mt-3 text-[12px] font-bold text-status-missed">
+                    {inputError}
+                  </p>
+                )}
+                <p className="mt-3 text-[11px] leading-relaxed text-ink-tertiary">
+                  Grey numbers are a suggestion. Tick to use them, or type your own. Leave the weight empty for
+                  bodyweight.
+                </p>
               </div>
 
               <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-hairline pt-6">
@@ -339,7 +474,7 @@ export function SessionPlayer({
                   rows={4}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Loads used, anything that felt off, anything that felt easy."
+                  placeholder="Anything that felt off, anything that felt easy."
                   {...p}
                 />
               )}
@@ -374,6 +509,44 @@ export function SessionPlayer({
         </Panel>
       </div>
     </div>
+  );
+}
+
+/** 16px text on purpose: anything smaller makes iPhones zoom the page on focus. */
+function SetInput({
+  unit,
+  label,
+  inputMode,
+  value,
+  placeholder,
+  onChange,
+  onBlur,
+}: {
+  unit: string;
+  label: string;
+  inputMode: 'decimal' | 'numeric';
+  value: string;
+  placeholder: string;
+  onChange: (v: string) => void;
+  onBlur: () => void;
+}) {
+  return (
+    <span className="relative block">
+      <input
+        aria-label={label}
+        inputMode={inputMode}
+        autoComplete="off"
+        maxLength={8}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        className="im-mono h-12 w-full rounded-xs border border-hairline-strong bg-slate pl-3 pr-11 text-[16px] font-bold text-ink placeholder:text-ink-tertiary focus:border-mint focus:outline-none"
+      />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[11px] text-ink-tertiary">
+        {unit}
+      </span>
+    </span>
   );
 }
 

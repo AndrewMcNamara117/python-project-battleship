@@ -2,17 +2,27 @@ import type { Metadata } from 'next';
 import { AppPage, PageHeader } from '@/components/app/PageHeader';
 import { StatCard } from '@/components/app/StatCard';
 import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal';
-import { Badge } from '@/components/ui/Badge';
 import { Panel, PanelHeader } from '@/components/ui/Panel';
-import { formatPrice, PACKAGES } from '@/data/packages';
+import { formatPrice, isLiveSubscription, PACKAGES } from '@/data/packages';
 import { attentionFlag, loadCoachContext } from '@/lib/coach-data';
+import { getRepo } from '@/lib/data';
 
 export const metadata: Metadata = { title: 'Analytics' };
 
 export default async function CoachAnalyticsPage() {
   const ctx = await loadCoachContext();
 
-  const monthlyRevenueCents = ctx.totals.athletes * PACKAGES[0].priceCents;
+  // Real subscriptions, not athletes times a price. Only an admin (and, in the
+  // demo, the coach) may read billing rows, so anyone else is told that
+  // instead of being shown a zero.
+  const seesBilling = ctx.session.role === 'admin' || ctx.session.isDemo;
+  const repo = await getRepo();
+  const paying = seesBilling
+    ? (await Promise.all(ctx.athletes.map((a) => repo.getSubscription(a.profile.id)))).filter(
+        (s) => s != null && isLiveSubscription(s.status) && s.status !== 'paused',
+      )
+    : [];
+  const monthlyRevenueCents = paying.reduce((sum, s) => sum + (s?.priceCents ?? 0), 0);
   const onTrack = ctx.athletes.filter((a) => attentionFlag(a).tone === 'green').length;
   const checkInRate = ctx.athletes.length
     ? Math.round((ctx.athletes.filter((a) => !a.checkInDue).length / ctx.athletes.length) * 100)
@@ -48,7 +58,11 @@ export default async function CoachAnalyticsPage() {
             label="Monthly recurring"
             value={monthlyRevenueCents / 100}
             prefix="€"
-            note={`At ${formatPrice(PACKAGES[0].priceCents)} per athlete.`}
+            note={
+              seesBilling
+                ? `${paying.length} paying of ${ctx.totals.athletes} coached. Before Stripe fees and VAT.`
+                : 'Only an admin account can see billing.'
+            }
           />
         </RevealItem>
         <RevealItem>
@@ -117,14 +131,19 @@ export default async function CoachAnalyticsPage() {
       <Reveal>
         <Panel className="mt-6 p-6 sm:p-8">
           <PanelHeader
-            label="Capacity"
-            action={<Badge tone="neutral">Founding cohort</Badge>}
+            label="Plans"
           />
-          <p className="mt-5 max-w-[64ch] text-[14px] leading-relaxed text-muted">
-            {PACKAGES[0].foundingSpots
-              ? `${Math.max(0, PACKAGES[0].foundingSpots.total - ctx.totals.athletes)} of ${PACKAGES[0].foundingSpots.total} founding places remain, counting the athletes you coach now. Individual coaching does not scale by adding seats — the number here is the number a person can actually coach well.`
-              : 'Individual coaching does not scale by adding seats.'}
-          </p>
+          <ul className="mt-5 grid gap-4 sm:grid-cols-3">
+            {PACKAGES.map((p) => (
+              <li key={p.code}>
+                <p className="text-[13px] font-bold">{p.name}</p>
+                <p className="im-mono mt-1 text-[12px] text-muted">
+                  {formatPrice(p.priceCents, p.currency)} / month
+                  {seesBilling && ` · ${paying.filter((s) => s?.packageCode === p.code).length} paying`}
+                </p>
+              </li>
+            ))}
+          </ul>
         </Panel>
       </Reveal>
     </AppPage>

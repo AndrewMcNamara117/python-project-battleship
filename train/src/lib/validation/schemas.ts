@@ -27,6 +27,16 @@ export const credentialsSchema = z.object({
   password: z.string().min(8, 'At least 8 characters'),
 });
 
+export const forgotSchema = credentialsSchema.pick({ email: true });
+
+export const newPasswordSchema = z
+  .object({
+    // 72 bytes is where the hash stops reading; longer would be silently cut
+    password: z.string().min(8, 'At least 8 characters').max(72, 'At most 72 characters'),
+    confirm: z.string(),
+  })
+  .refine((d) => d.password === d.confirm, { path: ['confirm'], message: 'The two passwords do not match' });
+
 export const registerSchema = credentialsSchema.extend({
   fullName: z.string().trim().min(2, 'Tell us your name').max(120),
   acceptTerms: z.literal(true, { message: 'You need to accept the terms to continue' }),

@@ -4,7 +4,7 @@ import { getRepo } from '@/lib/data';
 import { siteUrl } from '@/lib/env';
 import { rateLimit } from '@/lib/rate-limit';
 import { getStripe, priceIdFor, stripeConfigured } from '@/lib/stripe/server';
-import { packageByCode } from '@/data/packages';
+import { isLiveSubscription, packageByCode } from '@/data/packages';
 
 /**
  * Start a subscription checkout.
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
 
-  const pkg = packageByCode(body.packageCode ?? 'event_ready');
+  const pkg = body.packageCode ? packageByCode(body.packageCode) : undefined;
   if (!pkg || !pkg.available) {
     return NextResponse.json({ error: 'Unknown package' }, { status: 400 });
   }
@@ -45,10 +45,23 @@ export async function POST(request: Request) {
     repo.getSubscription(session.userId),
   ]);
 
+  // a second checkout is a second subscription, and a second charge each month
+  if (isLiveSubscription(existing?.status)) {
+    return NextResponse.json({ error: 'You already have a plan. Use Manage billing to change it.' }, { status: 409 });
+  }
+
+  let price: string;
+  try {
+    price = priceIdFor(pkg.stripePriceEnv);
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: 'This plan cannot be bought online yet. Ask your coach.' }, { status: 503 });
+  }
+
   const stripe = getStripe();
   const checkout = await stripe.checkout.sessions.create({
     mode: 'subscription',
-    line_items: [{ price: priceIdFor(pkg.stripePriceEnv), quantity: 1 }],
+    line_items: [{ price, quantity: 1 }],
     customer: existing?.stripeCustomerId ?? undefined,
     customer_email: existing?.stripeCustomerId ? undefined : (profile?.email ?? session.email),
     allow_promotion_codes: true,
@@ -59,7 +72,7 @@ export async function POST(request: Request) {
     },
     metadata: { athleteId: session.userId, packageCode: pkg.code },
     success_url: `${siteUrl}/app/profile/billing?checkout=success`,
-    cancel_url: `${siteUrl}/pricing?checkout=cancelled`,
+    cancel_url: `${siteUrl}/app/profile/billing?checkout=cancelled`,
   });
 
   return NextResponse.json({ url: checkout.url });

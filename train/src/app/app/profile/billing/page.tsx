@@ -4,7 +4,7 @@ import { Rise } from '@/components/motion/Rise';
 import { Badge } from '@/components/ui/Badge';
 import { ButtonLink } from '@/components/ui/Button';
 import { Panel, PanelHeader } from '@/components/ui/Panel';
-import { formatPrice, PACKAGES, packageByCode } from '@/data/packages';
+import { formatPrice, isLiveSubscription, PACKAGES, packageByCode } from '@/data/packages';
 import { requireSession } from '@/lib/auth';
 import { getRepo } from '@/lib/data';
 import { formatDate } from '@/lib/domain/dates';
@@ -13,11 +13,19 @@ import { BillingActions } from './BillingActions';
 
 export const metadata: Metadata = { title: 'Billing' };
 
-export default async function BillingPage() {
+const NOTICE: Record<string, string> = {
+  success: 'Payment received. Your plan shows here as soon as Stripe confirms it, usually within a minute.',
+  cancelled: 'Checkout was cancelled. Nothing was charged.',
+};
+
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
+  const { checkout } = await searchParams;
+  const notice = checkout ? NOTICE[checkout] : undefined;
   const session = await requireSession();
   const repo = await getRepo();
   const subscription = await repo.getSubscription(session.userId);
-  const pkg = subscription ? packageByCode(subscription.packageCode) : PACKAGES[0];
+  const pkg = subscription ? packageByCode(subscription.packageCode) : undefined;
+  const hasPlan = isLiveSubscription(subscription?.status);
 
   return (
     <AppPage>
@@ -49,11 +57,20 @@ export default async function BillingPage() {
             />
 
             <h2 className="im-display mt-6 text-[clamp(1.5rem,3vw,2rem)]">
-              {pkg?.name ?? 'Event Ready Coaching'}
+              {subscription ? (pkg?.name ?? subscription.packageCode) : 'No plan yet'}
             </h2>
-            <p className="im-mono mt-3 text-[15px] font-extrabold text-green">
-              {formatPrice(subscription?.priceCents ?? PACKAGES[0].priceCents)} / month
-            </p>
+            {subscription ? (
+              <p className="im-mono mt-3 text-[15px] font-extrabold text-green">
+                {formatPrice(subscription.priceCents, subscription.currency)} / month
+              </p>
+            ) : (
+              <p className="mt-3 text-[13px] text-muted">Pick the one you agreed with your coach.</p>
+            )}
+            {notice && (
+              <p role="status" className="mt-5 border-l-2 border-mint pl-4 text-[13px] leading-relaxed">
+                {notice}
+              </p>
+            )}
 
             {subscription?.currentPeriodEnd && (
               <p className="mt-4 text-[13px] text-muted">
@@ -79,7 +96,16 @@ export default async function BillingPage() {
 
             <div className="mt-8 border-t border-line pt-7">
               {hasStripe ? (
-                <BillingActions hasSubscription={Boolean(subscription?.stripeCustomerId)} />
+                <BillingActions
+                  hasPlan={hasPlan}
+                  hasAccount={Boolean(subscription?.stripeCustomerId)}
+                  plans={PACKAGES.filter((p) => p.available).map((p) => ({
+                    code: p.code,
+                    name: p.name,
+                    position: p.position,
+                    price: formatPrice(p.priceCents, p.currency),
+                  }))}
+                />
               ) : (
                 <div>
                   {/* an athlete is told what they can do; the keys are the operator's business (README › Stripe) */}
@@ -95,11 +121,11 @@ export default async function BillingPage() {
         </Rise>
 
         <div className="space-y-5">
-          <Rise delay={60}>
+          {pkg && <Rise delay={60}>
             <Panel className="p-6">
               <PanelHeader label="What's included" />
               <ul className="mt-5 space-y-3">
-                {(pkg ?? PACKAGES[0]).includes.map((item) => (
+                {pkg.includes.map((item) => (
                   <li key={item} className="flex gap-3 text-[13px] leading-relaxed text-white">
                     <span aria-hidden className="mt-2 block h-px w-4 shrink-0 bg-green" />
                     {item}
@@ -107,7 +133,7 @@ export default async function BillingPage() {
                 ))}
               </ul>
             </Panel>
-          </Rise>
+          </Rise>}
 
           <Rise delay={100}>
             <Panel className="p-6">

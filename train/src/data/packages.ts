@@ -1,10 +1,12 @@
+import type { SubscriptionStatus } from '@/lib/domain/types';
+
 /**
  * Coaching packages.
  *
- * One tier ships today. The shape is deliberately a list so additional tiers —
- * a group option, a race-block one-off, a strength-only plan — drop in without
- * touching the pricing page, the checkout route or the Stripe handler. Each
- * tier maps to one Stripe price via `stripePriceEnv`.
+ * The three plans on ironmiles.ie/coaching, at the same prices and with the
+ * same promises: change one and change the other. Each maps to one Stripe
+ * price via `stripePriceEnv`. The amount Stripe charges is the one set on that
+ * price in Stripe; `priceCents` here is only what the pages say.
  */
 export interface CoachingPackage {
   code: string;
@@ -18,39 +20,78 @@ export interface CoachingPackage {
   badge: string | null;
   summary: string;
   includes: string[];
-  notIncluded?: string[];
   available: boolean;
-  /** Founding-athlete framing: a real cap. What remains is counted from the roster, never stored. */
-  foundingSpots?: { total: number };
 }
 
 export const PACKAGES: CoachingPackage[] = [
   {
+    code: 'foundation',
+    name: 'Foundation',
+    position: 'For building the base.',
+    priceCents: 9900,
+    currency: 'eur',
+    interval: 'month',
+    stripePriceEnv: 'STRIPE_PRICE_FOUNDATION',
+    badge: null,
+    summary: 'A base that holds: strength, structure and momentum that stick.',
+    includes: [
+      'Personalised monthly programme, updated as you progress',
+      'Your training in the Iron Miles app',
+      'Monthly check-in and progress review',
+      'Form and technique feedback by video',
+      'A direct line for your questions',
+    ],
+    available: true,
+  },
+  {
     code: 'event_ready',
-    name: 'Event Ready Coaching',
-    position: 'You pick the start line. We get you there.',
-    priceCents: 12900,
+    name: 'Event Ready',
+    position: 'For a race on the calendar.',
+    priceCents: 14900,
     currency: 'eur',
     interval: 'month',
     stripePriceEnv: 'STRIPE_PRICE_EVENT_READY',
-    badge: 'Founding athlete rate',
-    summary:
-      'One-to-one endurance coaching with the full training hub behind it. Built around one goal and adjusted every week as you respond to it.',
+    badge: 'Most chosen',
+    summary: 'You stand on the start line prepared, paced and confident.',
     includes: [
-      'A personalised training plan, written for your goal and your week',
-      'Running and endurance programming, adjusted weekly',
-      'A strength and conditioning plan that fits around the running',
-      'Progress tracking across volume, pace, effort and consistency',
-      'Race preparation and pacing strategy',
-      'Weekly check-ins reviewed by a human coach',
-      'Direct coach messaging',
-      'Full access to the Iron Miles Training Hub',
-      'FORGE, the daily training assistant',
+      'Everything in Foundation',
+      'A plan built around your event: 70.3, marathon or ultra',
+      'Fortnightly check-ins and plan adjustments',
+      'Pacing, fuelling and race-day strategy',
+      'Taper and peak so you arrive ready, not wrecked',
     ],
     available: true,
-    foundingSpots: { total: 20 },
+  },
+  {
+    code: 'full_transform',
+    name: 'Full Transform',
+    position: 'For the complete rebuild.',
+    priceCents: 24900,
+    currency: 'eur',
+    interval: 'month',
+    stripePriceEnv: 'STRIPE_PRICE_FULL_TRANSFORM',
+    badge: null,
+    summary: 'A rebuilt engine, body, endurance and head, that outlasts the plan.',
+    includes: [
+      'Everything in Event Ready',
+      'Weekly 1:1 call: training and the mental side',
+      'Fully bespoke strength, endurance and mindset work',
+      'WhatsApp access for the day-to-day',
+      'Accountability that won’t let you drift',
+    ],
+    available: true,
   },
 ];
+
+/** A subscription Stripe is still billing for, or will again. A second one would charge twice. */
+export function isLiveSubscription(status: SubscriptionStatus | null | undefined): boolean {
+  return status === 'active' || status === 'trialing' || status === 'past_due' || status === 'paused';
+}
+
+/** Server only: which plan a Stripe price belongs to, or undefined for one this app does not know. */
+export function packageByPriceId(priceId: string | null | undefined): CoachingPackage | undefined {
+  return priceId ? PACKAGES.find((p) => process.env[p.stripePriceEnv] === priceId) : undefined;
+}
 
 export function packageByCode(code: string): CoachingPackage | undefined {
   return PACKAGES.find((p) => p.code === code);

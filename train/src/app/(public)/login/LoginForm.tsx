@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { signIn, type AuthResult } from '@/app/actions/auth';
 import { Button } from '@/components/ui/Button';
@@ -31,6 +32,11 @@ export function LoginForm() {
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? 'Checking…' : 'Log in'}
       </Button>
+      <p className="text-center text-[13px]">
+        <Link href="/forgot" className="text-ink-secondary underline underline-offset-4 hover:text-mint">
+          Forgotten your password?
+        </Link>
+      </p>
     </form>
   );
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { buildDemoDataset, DEMO_ATHLETE_ID } from '@/data/demo-seed';
-import { PACKAGES } from '@/data/packages';
 import { adherence, buildWeekBuckets } from '@/lib/domain/analytics';
 import { addDays, startOfWeek, toISODate } from '@/lib/domain/dates';
 import { currentStreakWeeks, totalScore } from '@/lib/domain/forge-score';
@@ -10,7 +9,7 @@ import { DashboardPreview } from '@/components/landing/DashboardPreview';
 import { SessionCards } from '@/components/landing/SessionCards';
 import { Faq } from '@/components/public/Faq';
 import { Marquee } from '@/components/public/Marquee';
-import { PricingCard } from '@/components/public/PricingCard';
+import { PricingGrid } from '@/components/public/PricingCard';
 import { Section, SectionHead } from '@/components/public/Section';
 import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal';
 import { RouteLine } from '@/components/motion/RouteLine';
@@ -299,14 +298,14 @@ export default function LandingPage() {
 
       {/* ---------------- G ---------------- */}
       <Section id="pricing">
-        <div className="grid gap-14 lg:grid-cols-[0.8fr_1fr] lg:gap-16">
+        <div className="grid gap-14">
           <SectionHead
-            eyebrow="Founding athletes"
-            title="One package. Everything in it."
+            eyebrow="The plans"
+            title="Three ways in."
             lead="Coaching starts with an application rather than a checkout, because taking money from someone we cannot actually help is not a business we want. If it is not a fit, we will say so and point you somewhere better."
           />
           <Reveal delay={0.08}>
-            <PricingCard pkg={PACKAGES[0]} />
+            <PricingGrid />
           </Reveal>
         </div>
       </Section>

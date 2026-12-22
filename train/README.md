@@ -88,23 +88,10 @@ is covered by `e2e/loop.mjs`.
 
 ## Setting up Supabase
 
-1. Create a project, then run the migrations in order:
-
-   ```
-   supabase/migrations/0001_schema.sql      # tables, enums, foreign keys, triggers
-   supabase/migrations/0002_rls.sql         # row-level security — read this one
-   supabase/migrations/0003_acceptance.sql  # intake: acceptance and auto-linking
-   …                                        # and every later file, in order, through
-   supabase/migrations/0021_activities.sql  # imported watch activities
-   supabase/migrations/0022_club_feed.sql   # member directory fix, club feed
-   supabase/migrations/0023_segments.sql    # segments and server-written efforts
-   supabase/migrations/0024_forge_awards.sql # Forge points awarded by triggers
-   supabase/migrations/0025_best_efforts.sql # personal-record data on activities
-   supabase/migrations/0026_social_notifications.sql # kudos and comment notices
-   supabase/migrations/0027_challenges.sql   # club challenges
-   supabase/migrations/0028_sync.sql         # watch sync: sealed tokens, push ledger
-   supabase/migrations/0029_hardening.sql    # intake, threads and messages locked down
-   ```
+1. Create a project, open the SQL Editor, paste in all of `supabase/install/install.sql` and press Run
+   once. It is every file in `supabase/migrations/`, in order, as one transaction. After adding a migration,
+   rebuild it with `npm run db:install`; a test fails if it is stale. A project that is already set up takes
+   only the new migration files.
 
 2. Put the project URL, anon key and service-role key in `.env.local`.
 3. Restart. Every read and write now goes to Postgres.
@@ -317,7 +304,12 @@ them in step. A distance challenge warns the coach that it rewards volume.
 
 ## Stripe
 
-Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICE_EVENT_READY`. Without them the
+In Stripe, create one product per plan with a monthly euro price: Foundation €99, Event Ready €149, Full
+Transform €249. Put each price id in `STRIPE_PRICE_FOUNDATION`, `STRIPE_PRICE_EVENT_READY` and
+`STRIPE_PRICE_FULL_TRANSFORM`. In the billing portal settings, allow customers to switch between those
+three prices, or "Manage billing" cannot change a plan.
+
+Also set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Without them the
 billing page renders a labelled unavailable state rather than a broken button.
 
 - `POST /api/stripe/checkout` — subscription checkout. Prices resolve server-side from the package
@@ -325,8 +317,23 @@ billing page renders a labelled unavailable state rather than a broken button.
 - `POST /api/stripe/portal` — Stripe's billing portal (cancel, pause, card, invoices).
 - `POST /api/stripe/webhook` — signature-verified. An unsigned body is rejected before it is parsed.
 
-Pricing is a list (`src/data/packages.ts`) so additional tiers drop in without touching the pricing
-page, checkout route or webhook.
+The plans are a list in `src/data/packages.ts` and match ironmiles.ie/coaching. The webhook reads the plan
+from the price being billed, so a plan changed in Stripe is changed here. An athlete with a live
+subscription cannot open a second checkout. Paying does not unlock anything by itself: access comes from
+being accepted by a coach.
+
+---
+
+## Password reset
+
+`/forgot` emails a link, `/reset` sets the new password. Add `<site>/auth/callback` to the redirect URLs in
+Supabase (Authentication › URL Configuration). Supabase's default link only opens in the browser that asked
+for it, which fails on phones when mail opens another browser. To make it work anywhere, set the link in the
+"Reset password" email template to:
+
+```
+{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery
+```
 
 ---
 

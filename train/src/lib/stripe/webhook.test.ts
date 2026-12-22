@@ -45,7 +45,7 @@ function fakeDb(opts: { failOn?: string } = {}) {
   return { db: { from }, tables };
 }
 
-function fakeStripe(state: { status: Stripe.Subscription.Status }) {
+function fakeStripe(state: { status: Stripe.Subscription.Status; priceId?: string; amount?: number }) {
   return {
     subscriptions: {
       retrieve: async (id: string) =>
@@ -56,7 +56,7 @@ function fakeStripe(state: { status: Stripe.Subscription.Status }) {
           metadata: {},
           pause_collection: null,
           cancel_at_period_end: false,
-          items: { data: [{ current_period_end: 1_800_000_000, price: { unit_amount: 12900, currency: 'eur' } }] },
+          items: { data: [{ current_period_end: 1_800_000_000, price: { id: state.priceId, unit_amount: state.amount ?? 14900, currency: 'eur' } }] },
         }) as unknown as Stripe.Subscription,
     },
   };
@@ -105,6 +105,24 @@ describe('the Stripe webhook, in the orders Stripe really uses', () => {
   it('a database failure is an error — so the route answers 500 and Stripe retries', async () => {
     const { db } = fakeDb({ failOn: 'subscriptions' });
     await assert.rejects(handleStripeEvent(checkout, fakeStripe({ status: 'active' }), db), /subscriptions is down/);
+  });
+
+  it('a change of plan in Stripe changes the plan and price recorded here', async () => {
+    process.env.STRIPE_PRICE_EVENT_READY = 'price_event';
+    process.env.STRIPE_PRICE_FULL_TRANSFORM = 'price_full';
+    try {
+      const { db, tables } = fakeDb();
+      const state = { status: 'active' as Stripe.Subscription.Status, priceId: 'price_event', amount: 14900 };
+      await handleStripeEvent(checkout, fakeStripe(state), db);
+      assert.equal(tables.subscriptions[0].package_code, 'event_ready');
+      Object.assign(state, { priceId: 'price_full', amount: 24900 });
+      await handleStripeEvent(ev('customer.subscription.updated', { id: 'sub_1' }), fakeStripe(state), db);
+      assert.equal(tables.subscriptions.length, 1);
+      assert.deepEqual([tables.subscriptions[0].package_code, tables.subscriptions[0].price_cents], ['full_transform', 24900]);
+    } finally {
+      delete process.env.STRIPE_PRICE_EVENT_READY;
+      delete process.env.STRIPE_PRICE_FULL_TRANSFORM;
+    }
   });
 
   it('a resubscription is a second row, and both keep their own state', async () => {

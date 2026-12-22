@@ -1,11 +1,28 @@
 import { ButtonLink } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Panel } from '@/components/ui/Panel';
-import { formatPrice, type CoachingPackage } from '@/data/packages';
+import { formatPrice, PACKAGES, type CoachingPackage } from '@/data/packages';
 
-export function PricingCard({ pkg, cta = '/apply' }: { pkg: CoachingPackage; cta?: string }) {
+/** Every plan side by side, with the terms they share said once. */
+export function PricingGrid() {
   return (
-    <Panel edge className="im-topo p-8 sm:p-10">
+    <div>
+      <div className="grid gap-5 lg:grid-cols-3">
+        {PACKAGES.filter((p) => p.available).map((p) => (
+          <PricingCard key={p.code} pkg={p} />
+        ))}
+      </div>
+      <p className="mt-6 text-center text-[13px] leading-relaxed text-muted">
+        Billed monthly. Cancel any time. Coaching starts with a short application, and nothing is charged until
+        we have both agreed to start.
+      </p>
+    </div>
+  );
+}
+
+function PricingCard({ pkg, cta = '/apply' }: { pkg: CoachingPackage; cta?: string }) {
+  return (
+    <Panel edge={Boolean(pkg.badge)} className="im-topo flex h-full flex-col p-7 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="im-display text-[clamp(1.5rem,3vw,2rem)]">{pkg.name}</h3>
@@ -23,15 +40,6 @@ export function PricingCard({ pkg, cta = '/apply' }: { pkg: CoachingPackage; cta
         </span>
       </div>
 
-      {pkg.foundingSpots && (
-        <p className="mt-3 text-[12px] text-muted">
-          {/* no "places left" count: a fixed number on a public page would be a claim
-              nobody keeps true */}
-          The founding rate is for the first {pkg.foundingSpots.total} athletes, and holds for as long as you
-          stay coached.
-        </p>
-      )}
-
       <p className="mt-6 max-w-[54ch] text-[15px] leading-relaxed text-muted">{pkg.summary}</p>
 
       <ul className="mt-8 space-y-3">
@@ -43,19 +51,12 @@ export function PricingCard({ pkg, cta = '/apply' }: { pkg: CoachingPackage; cta
         ))}
       </ul>
 
-      <div className="mt-9 flex flex-wrap gap-3">
+      <div className="mt-auto flex flex-wrap gap-3 pt-9">
         <ButtonLink href={cta} size="lg">
           Apply for coaching
         </ButtonLink>
-        <ButtonLink href="/coaching" variant="ghost" size="lg">
-          How it works
-        </ButtonLink>
       </div>
 
-      <p className="mt-6 text-[11px] leading-relaxed text-muted-2">
-        Monthly, cancel any time from your billing settings. Coaching begins after a short
-        application — it is not a subscription you buy and figure out alone.
-      </p>
     </Panel>
   );
 }

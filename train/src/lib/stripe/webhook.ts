@@ -1,4 +1,5 @@
 import type Stripe from 'stripe';
+import { packageByCode, packageByPriceId } from '@/data/packages';
 
 /**
  * The Stripe webhook's work, apart from the request: given a verified event,
@@ -35,17 +36,21 @@ export async function handleStripeEvent(event: Stripe.Event, stripe: StripeLike,
     if (!athleteId) return; // a subscription this app did not start
     const periodEnd = firstPeriodEnd(sub);
     const price = sub.items?.data?.[0]?.price;
+    // the price being billed names the plan. An athlete who changes plan in
+    // Stripe keeps the subscription, so what was recorded first goes stale
+    const packageCode =
+      packageByPriceId(price?.id)?.code ?? existing?.package_code ?? hints.packageCode ?? sub.metadata?.packageCode ?? 'event_ready';
     must(
       await db.from('subscriptions').upsert(
         {
           athlete_id: athleteId,
-          package_code: existing?.package_code ?? hints.packageCode ?? sub.metadata?.packageCode ?? 'event_ready',
+          package_code: packageCode,
           status: mapStatus(sub.status, sub.pause_collection != null),
           stripe_customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer.id,
           stripe_subscription_id: sub.id,
           current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
           cancel_at_period_end: sub.cancel_at_period_end ?? false,
-          price_cents: price?.unit_amount ?? 12900,
+          price_cents: price?.unit_amount ?? packageByCode(packageCode)?.priceCents ?? 0,
           currency: price?.currency ?? 'eur',
         },
         { onConflict: 'stripe_subscription_id' },

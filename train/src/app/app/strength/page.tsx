@@ -7,6 +7,7 @@ import { Panel } from '@/components/ui/Panel';
 import { loadAthleteContext } from '@/lib/app-data';
 import { getRepo } from '@/lib/data';
 import { addDays, formatDayMonth } from '@/lib/domain/dates';
+import { liftHistory } from '@/lib/domain/strength-log';
 import type { SessionComponent } from '@/lib/domain/programme';
 import type { StrengthExercise, StrengthSetPrescription, StrengthTemplate } from '@/lib/domain/types';
 import { SessionPlayer } from './SessionPlayer';
@@ -79,11 +80,14 @@ export default async function StrengthPage() {
         }
       : null;
 
-  const existing = target
-    ? (await repo.listStrengthSessions(ctx.session.userId, target.date, target.date)).find(
-        (s) => s.scheduledWorkoutId === target.id,
-      )
-    : undefined;
+  // half a year back: enough to find the last time a movement came round
+  const logged = target
+    ? await repo.listStrengthSessions(ctx.session.userId, addDays(target.date, -182), target.date)
+    : [];
+  const existing = target ? logged.find((s) => s.scheduledWorkoutId === target.id) : undefined;
+  const history = target
+    ? Object.fromEntries(blocks.map((b) => [b.exerciseId, liftHistory(logged, b.exerciseId, target.date)]))
+    : {};
 
   const doneThisBlock = ctx.buckets.reduce((a, b) => a + b.strengthCompleted, 0);
   const plannedThisBlock = ctx.buckets.reduce((a, b) => a + b.strengthPlanned, 0);
@@ -106,6 +110,9 @@ export default async function StrengthPage() {
             date={target?.date ?? ctx.today}
             initialLogs={existing?.logs ?? []}
             initialComplete={existing?.status === 'completed'}
+            initialNotes={existing?.notes ?? null}
+            initialMinutes={existing?.durationMinutes ?? null}
+            history={history}
           />
         </div>
       ) : (

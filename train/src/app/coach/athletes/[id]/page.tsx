@@ -35,6 +35,7 @@ import { CoachingContextControl } from './PhaseControl';
 import { AthleteContext } from '@/components/forge/AthleteContext';
 import { ActivityList } from '@/components/activity/ActivityList';
 import { TrainingLoad } from '@/components/charts/TrainingLoad';
+import { LiftLog } from '@/components/strength/LiftLog';
 import { PersonalRecords } from '@/components/activity/Records';
 import { athleteLoad } from '@/lib/activity/training-load';
 
@@ -69,6 +70,16 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
       repo.listActivities(id, 200),
     ]);
   const load = athleteLoad({ completed, strength, activities, maxHr: profile.maxHeartRate, today });
+
+  // the last few gym sessions with what was lifted, and the names to read them by
+  const gym = strength
+    .filter((s) => s.logs.some((l) => l.completed))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 4);
+  const lifted = [...new Set(gym.flatMap((s) => s.logs.map((l) => l.exerciseId)))].filter(Boolean);
+  const liftNames = Object.fromEntries(
+    (await Promise.all(lifted.map((x) => repo.getStrengthExercise(x).catch(() => null)))).flatMap((e) => (e ? [[e.id, e.name]] : [])),
+  );
 
   // Who is waiting, by the same rule the roster and migration 0020 use: the
   // athlete is waiting when the last human message in the thread is theirs.
@@ -307,6 +318,10 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
               />
             </Reveal>
           </div>
+
+          <Reveal delay={0.149}>
+            <LiftLog sessions={gym} names={liftNames} />
+          </Reveal>
 
           <Reveal delay={0.15}>
             <Panel className="p-6 sm:p-8">

@@ -7,7 +7,7 @@ import { DEMO_COOKIE } from '@/lib/auth';
 import { hasSupabase, siteUrl } from '@/lib/env';
 import { rateLimit } from '@/lib/rate-limit';
 import { createServerSupabase } from '@/lib/supabase/server';
-import { credentialsSchema, registerSchema } from '@/lib/validation/schemas';
+import { credentialsSchema, forgotSchema, newPasswordSchema, registerSchema } from '@/lib/validation/schemas';
 
 export interface AuthResult {
   ok: boolean;
@@ -92,6 +92,57 @@ export async function signUp(formData: FormData): Promise<AuthResult> {
     ok: true,
     message: 'Check your email to confirm the address, then log in and start onboarding.',
   };
+}
+
+/** Email a reset link. Says the same thing whether or not the address has an account. */
+export async function requestPasswordReset(formData: FormData): Promise<AuthResult> {
+  if (!rateLimit(await clientKey('forgot'), 5, 60 * 60 * 1000)) {
+    return { ok: false, message: 'Too many attempts. Try again later.' };
+  }
+
+  const parsed = forgotSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    return { ok: false, message: 'Check your details.', fieldErrors: collectErrors(parsed.error.issues) };
+  }
+  if (!hasSupabase) return { ok: false, message: 'Accounts are not set up on this deployment.' };
+
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${siteUrl}/auth/callback?next=/reset`,
+  });
+  // logged for the operator, never shown: the difference would reveal who has an account
+  if (error) console.error('password reset request failed:', error.message);
+
+  return {
+    ok: true,
+    message: 'If that address has an account, a reset link is on its way. Check your spam folder too.',
+  };
+}
+
+/** Set a new password. The reset link signed them in, so the session is the proof. */
+export async function updatePassword(formData: FormData): Promise<AuthResult> {
+  if (!rateLimit(await clientKey('reset'), 10, 60 * 60 * 1000)) {
+    return { ok: false, message: 'Too many attempts. Try again later.' };
+  }
+
+  const parsed = newPasswordSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    return { ok: false, message: 'Check your details.', fieldErrors: collectErrors(parsed.error.issues) };
+  }
+  if (!hasSupabase) return { ok: false, message: 'Accounts are not set up on this deployment.' };
+
+  const supabase = await createServerSupabase();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: 'That link has expired. Ask for a new one.' };
+
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) return { ok: false, message: error.message };
+
+  // whoever else was signed in with the old password is not any more
+  await supabase.auth.signOut({ scope: 'others' });
+  redirect('/app');
 }
 
 export async function signOut(): Promise<void> {

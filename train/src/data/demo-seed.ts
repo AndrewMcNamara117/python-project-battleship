@@ -920,7 +920,7 @@ export function buildDemoDataset(today: ISODate = toISODate(new Date())): DemoDa
       stripeSubscriptionId: null,
       currentPeriodEnd: `${addDays(today, 19)}T00:00:00.000Z`,
       cancelAtPeriodEnd: false,
-      priceCents: 12900,
+      priceCents: 14900,
       currency: 'eur',
     },
   ];
