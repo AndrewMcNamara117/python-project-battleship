@@ -372,7 +372,7 @@ export function SessionPlayer({
                             aria-pressed={done}
                             aria-label={`Set ${i + 1} done`}
                             onClick={() => toggleSet(key, block.rpeTarget, block.reps)}
-                            className={`h-12 w-14 rounded-xs border text-[18px] font-bold transition-colors ${
+                            className={`h-12 w-12 rounded-xs border text-[18px] font-bold transition-colors ${
                               done
                                 ? 'border-mint bg-mint text-mint-deep'
                                 : 'border-hairline-strong text-ink-secondary hover:border-mint hover:text-mint'
@@ -541,9 +541,9 @@ function SetInput({
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
-        className="im-mono h-12 w-full rounded-xs border border-hairline-strong bg-slate pl-3 pr-11 text-[16px] font-bold text-ink placeholder:text-ink-tertiary focus:border-mint focus:outline-none"
+        className="im-mono h-12 w-full rounded-xs border border-hairline-strong bg-slate pl-2.5 pr-8 text-[16px] tracking-normal font-bold text-ink placeholder:text-ink-tertiary focus:border-mint focus:outline-none"
       />
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[11px] text-ink-tertiary">
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] text-ink-tertiary">
         {unit}
       </span>
     </span>

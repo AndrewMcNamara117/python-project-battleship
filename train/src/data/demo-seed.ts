@@ -41,6 +41,25 @@ import type { Challenge } from '@/lib/domain/challenges';
  * The demo athlete's strength days point at the shipped templates by name —
  * the ids are database uuids now, and a name is what stays readable here.
  */
+/** What the demo athlete lifts now, in kilos, by movement. Anything missing is bodyweight. */
+const DEMO_LOADS: Record<string, number> = {
+  '00000000-0000-4000-8001-000000000001': 20, // rear-foot elevated split squat
+  '00000000-0000-4000-8001-000000000002': 24, // single-leg Romanian deadlift
+  '00000000-0000-4000-8001-000000000003': 110, // trap-bar deadlift
+  '00000000-0000-4000-8001-000000000005': 24, // bent-knee calf raise
+  '00000000-0000-4000-8001-000000000009': 18, // loaded step-up
+  '00000000-0000-4000-8001-000000000010': 90, // barbell hip thrust
+  '00000000-0000-4000-8001-000000000014': 28, // single-arm row
+  '00000000-0000-4000-8001-000000000016': 32, // farmer carry
+  '00000000-0000-4000-8001-000000000020': 28, // goblet squat
+};
+
+/** Loads climb to today's over the history: 2.5% a week, in half kilos, never below 60%. */
+function demoLoad(exerciseId: string | null | undefined, weeksAgo: number): number | null {
+  const now = exerciseId ? DEMO_LOADS[exerciseId] : undefined;
+  return now ? Math.round(now * Math.max(0.6, 1 - weeksAgo * 0.025) * 2) / 2 : null;
+}
+
 const strengthTemplateNamed = (name: string) => DEMO_STRENGTH_TEMPLATES.find((t) => t.name === name);
 const FOUNDATION_A = strengthTemplateNamed('Foundation A')?.id ?? null;
 const FOUNDATION_B = strengthTemplateNamed('Foundation B')?.id ?? null;
@@ -586,7 +605,7 @@ export function buildDemoDataset(today: ISODate = toISODate(new Date())): DemoDa
                 exerciseId: b.strengthExerciseId ?? '',
                 setIndex: si,
                 reps: Number(b.reps?.match(/\d+/)?.[0] ?? 8),
-                weightKg: null,
+                weightKg: demoLoad(b.strengthExerciseId, -offset),
                 rpe: Math.round(6 + jitter(r, 1.2)),
                 completed: true,
               })),
