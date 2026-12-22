@@ -1,16 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { CountUp } from '@/components/motion/CountUp';
 import { Button } from '@/components/ui/Button';
+import { SharePicture } from './SharePicture';
 import { formatDayMonth, WEEKDAY_FULL, weekdayIndex } from '@/lib/domain/dates';
 import { headline, type Reward } from '@/lib/domain/reward';
-
-export interface FinishStat {
-  label: string;
-  value: string;
-}
+import { shareContent, type FinishStat } from '@/lib/share/card';
 
 const SPARKS = Array.from({ length: 16 }, (_, i) => ({
   angle: `${i * 22.5 + (i % 3) * 5}deg`,
@@ -26,18 +23,27 @@ const SPARKS = Array.from({ length: 16 }, (_, i) => ({
  * sends them off to recover rather than back in for more.
  */
 export function SessionComplete({
+  session,
   reward,
   stats,
   newBests = [],
   onClose,
 }: {
+  /** The session's name, for the share picture. */
+  session: string;
   reward: Reward;
   stats: FinishStat[];
-  /** "Trap-Bar Deadlift: 115 kg × 6" */
-  newBests?: string[];
+  newBests?: { name: string; value: string }[];
   onClose: () => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLButtonElement>(null);
+  const [sharing, setSharing] = useState(false);
+  const title = headline(reward, newBests.length);
+  // fixed when the screen opens, so the picture is drawn once and not on every render
+  const [picture] = useState(() =>
+    shareContent({ session, headline: title, stats, newBests, weeks: reward.streakWeeks }),
+  );
 
   useEffect(() => {
     done.current?.focus();
@@ -50,22 +56,35 @@ export function SessionComplete({
     };
   }, []);
 
+  /** Keep focus on this screen: the page behind it is covered. */
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      if (sharing) setSharing(false);
+      else onClose();
+    }
+    if (e.key !== 'Tab') return;
+    const controls = [...(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
+    const at = controls.indexOf(document.activeElement as HTMLElement);
+    e.preventDefault();
+    controls[(at + (e.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus();
+  }
+
   const { week } = reward;
   // a week of dots reads at a glance; a very full week is said in words alone
   const dots = week.planned > 0 && week.planned <= 10;
 
   return createPortal(
     <div
+      ref={box}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="session-complete"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-        // one control, so focus has nowhere else to go
-        if (e.key === 'Tab') e.preventDefault();
-      }}
+      aria-label={sharing ? 'Share your session' : title}
+      onKeyDown={onKey}
       className="im-app im-celebrate fixed inset-0 z-100 overflow-y-auto bg-onyx"
     >
+      {sharing ? (
+        <SharePicture content={picture} onBack={() => setSharing(false)} />
+      ) : (
       <div className="mx-auto flex min-h-full max-w-[440px] flex-col justify-center px-5 py-10 text-center">
         <div className="relative mx-auto size-32" aria-hidden>
           {SPARKS.map((s) => (
@@ -81,8 +100,8 @@ export function SessionComplete({
           </svg>
         </div>
 
-        <h2 id="session-complete" className="im-display mt-7 text-[1.9rem] text-ink">
-          {headline(reward, newBests.length)}
+        <h2 className="im-display mt-7 text-[1.9rem] text-ink">
+          {title}
         </h2>
         {reward.points > 0 && (
           <p className="mt-2 text-[20px] font-bold text-mint">
@@ -104,7 +123,9 @@ export function SessionComplete({
         {newBests.length > 0 && (
           <ul className="mt-6 space-y-1 text-[15px] text-ink-body">
             {newBests.slice(0, 3).map((b) => (
-              <li key={b}>{b}</li>
+              <li key={b.name}>
+                {b.name}: {b.value}
+              </li>
             ))}
           </ul>
         )}
@@ -138,17 +159,17 @@ export function SessionComplete({
             ` Next up: ${reward.next.name}, ${WEEKDAY_FULL[weekdayIndex(reward.next.date)]} ${formatDayMonth(reward.next.date)}.`}
         </p>
 
-        <Done ref={done} onClick={onClose} />
+        <div className="mt-6 space-y-3">
+          <Button ref={done} size="lg" className="w-full" onClick={onClose}>
+            Done
+          </Button>
+          <Button variant="ghost" size="lg" className="w-full" onClick={() => setSharing(true)}>
+            Share it
+          </Button>
+        </div>
       </div>
+      )}
     </div>,
     document.body,
-  );
-}
-
-function Done({ ref, onClick }: { ref: React.Ref<HTMLButtonElement>; onClick: () => void }) {
-  return (
-    <Button ref={ref} size="lg" className="mt-6 w-full" onClick={onClick}>
-      Done
-    </Button>
   );
 }

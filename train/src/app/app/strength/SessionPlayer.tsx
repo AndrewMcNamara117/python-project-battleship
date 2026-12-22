@@ -226,7 +226,7 @@ export function SessionPlayer({
     const beat = logs.filter((l) => l.exerciseId === b.exerciseId && isNewBest(l, best));
     if (!beat.length) return [];
     const top = beat.reduce((a, l) => (isNewBest(l, a) ? l : a));
-    return [`${byId.get(b.exerciseId)?.name ?? 'Exercise'}: ${describeSet(top)}`];
+    return [{ name: byId.get(b.exerciseId)?.name ?? 'Exercise', value: describeSet(top) }];
   });
 
   if (!block || !exercise) {
@@ -259,6 +259,7 @@ export function SessionPlayer({
     <div className={`mx-auto max-w-[640px] space-y-4 ${restLeft != null ? 'pb-20' : ''}`}>
       {reward && (
         <SessionComplete
+          session={template.name}
           reward={reward}
           newBests={newBests}
           stats={[

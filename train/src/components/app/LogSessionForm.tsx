@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from 'react';
 import { logWorkout, markSessionStatus, type Result } from '@/app/actions/training';
-import { SessionComplete, type FinishStat } from '@/components/forge/SessionComplete';
+import { SessionComplete } from '@/components/forge/SessionComplete';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, ScaleInput, Textarea } from '@/components/ui/Field';
 import type { Reward } from '@/lib/domain/reward';
-import { formatMinutes } from '@/lib/domain/dates';
+import type { FinishStat } from '@/lib/share/card';
+import { formatMinutes, formatPace } from '@/lib/domain/dates';
 import type { ScheduledWorkout, Units } from '@/lib/domain/types';
 
 /**
@@ -61,13 +62,16 @@ export function LogSessionForm({
             stats: [
               ...(distance ? [{ label: units === 'metric' ? 'km' : 'mi', value: String(distance) }] : []),
               ...(minutes ? [{ label: 'time', value: formatMinutes(minutes) }] : []),
+              ...(distance && minutes && units === 'metric'
+                ? [{ label: 'min/km', value: formatPace((minutes * 60) / distance).replace(' /km', '') }]
+                : []),
             ],
           });
         });
       }}
       className="space-y-7"
     >
-      {celebrate && <SessionComplete {...celebrate} onClose={() => setCelebrate(null)} />}
+      {celebrate && <SessionComplete session={workout.name} {...celebrate} onClose={() => setCelebrate(null)} />}
       <input type="hidden" name="scheduledWorkoutId" value={workout.id} />
 
       <div className="flex items-baseline justify-between gap-4">
