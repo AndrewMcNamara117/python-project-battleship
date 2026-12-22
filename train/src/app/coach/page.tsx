@@ -32,7 +32,7 @@ export default async function CoachOverviewPage({
     <AppPage>
       <PageHeader
         eyebrow={`${greeting()}, ${firstName}`}
-        title="Your roster"
+        title="Your athletes"
         lead={
           ctx.roster.length === 0
             ? 'No athletes yet. Accepted applications appear here.'
@@ -42,7 +42,7 @@ export default async function CoachOverviewPage({
         }
       />
 
-      <div className="mt-8">
+      <div className="mt-6">
         <RosterView roster={ctx.roster} today={ctx.today} now={ctx.now} initialFilter={filter} />
       </div>
     </AppPage>

@@ -3,11 +3,8 @@ import { AppPage } from '@/components/app/PageHeader';
 import { AppHeader, SectionHeading } from '@/components/forge/AppHeader';
 import { EmptyState } from '@/components/forge/EmptyState';
 import { ForgeLine } from '@/components/forge/ForgeLine';
-import { IntensityScale } from '@/components/forge/IntensityScale';
-import { SessionCard } from '@/components/forge/SessionCard';
-import { SessionGlyph } from '@/components/forge/SessionGlyph';
+import { SessionCard, SessionRow } from '@/components/forge/SessionCard';
 import { Rise } from '@/components/motion/Rise';
-import { StatusTag, sessionLabel, sessionTone } from '@/components/ui/StatusTag';
 import { ButtonLink } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
 import { loadAthleteContext } from '@/lib/app-data';
@@ -17,13 +14,9 @@ import {
   addDays,
   daysBetween,
   formatDayMonth,
-  formatDistance,
-  formatMinutes,
-  formatPaceRange,
   WEEKDAY_LABELS,
   weekdayIndex,
 } from '@/lib/domain/dates';
-import { WORKOUT_TYPE_LABELS } from '@/lib/domain/types';
 
 export const metadata: Metadata = { title: 'Endurance' };
 
@@ -171,64 +164,20 @@ export default async function TrainingPage() {
               </span>
             }
           />
-          <ul className="mt-4 space-y-3">
-            {queue.slice(0, 14).map((w, i) => (
-              <Rise key={w.id} delay={Math.min(i * 25, 200)}>
-                <Panel hover className="flex flex-wrap items-center gap-x-6 gap-y-4 p-4 sm:p-5">
-                  <div className="flex w-[104px] shrink-0 items-center gap-3">
-                    <SessionGlyph type={w.type} status={w.status} className="shrink-0" />
-                    <div className="min-w-0">
-                      <p className="im-mono text-[11px] font-bold text-ink">{formatDayMonth(w.date)}</p>
-                      <p className="im-micro mt-1 text-[9px]">{WEEKDAY_LABELS[weekdayIndex(w.date)]}</p>
-                    </div>
-                  </div>
-
+          <Panel className="mt-3 px-5 py-1">
+            <ul className="divide-y divide-hairline">
+              {queue.slice(0, 14).map((w) => (
+                <li key={w.id} className="flex items-center gap-4 py-3.5">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold text-ink-body">{w.name}</p>
-                    <p className="mt-1 text-[11px] uppercase tracking-[0.14em] text-ink-secondary">
-                      {WORKOUT_TYPE_LABELS[w.type]}
-                    </p>
-                    {w.mainSet && (
-                      <p className="mt-2 max-w-[62ch] text-[12px] leading-relaxed text-ink-secondary">
-                        {w.mainSet}
-                      </p>
-                    )}
+                    <SessionRow workout={w} units={units} />
                   </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2">
-                    <dl className="im-mono flex gap-5 text-[12px]">
-                      {w.distanceKm != null && (
-                        <div>
-                          <dt className="im-micro text-[9px]">Distance</dt>
-                          <dd className="mt-1 font-bold text-ink">
-                            {formatDistance(w.distanceKm, units)}
-                          </dd>
-                        </div>
-                      )}
-                      {w.durationMinutes != null && (
-                        <div>
-                          <dt className="im-micro text-[9px]">Time</dt>
-                          <dd className="mt-1 font-bold text-ink">
-                            {formatMinutes(w.durationMinutes)}
-                          </dd>
-                        </div>
-                      )}
-                      {w.paceRange && (
-                        <div className="hidden xl:block">
-                          <dt className="im-micro text-[9px]">Pace</dt>
-                          <dd className="mt-1 font-bold text-ink">
-                            {formatPaceRange(w.paceRange, units)}
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
-                    <IntensityScale intensity={w.intensity} showLabel={false} />
-                    <StatusTag tone={sessionTone(w.status)}>{sessionLabel(w.status)}</StatusTag>
-                  </div>
-                </Panel>
-              </Rise>
-            ))}
-          </ul>
+                  <span className="shrink-0 text-[13px] text-ink-secondary">
+                    {WEEKDAY_LABELS[weekdayIndex(w.date)]} {formatDayMonth(w.date)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         </section>
       )}
     </AppPage>

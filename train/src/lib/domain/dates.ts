@@ -95,7 +95,7 @@ export function formatMinutes(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
   // "1h", not "1h 0m"
-  return h > 0 ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+  return h > 0 ? (m ? `${h}h ${m}m` : `${h}h`) : `${m} min`;
 }
 
 /** Seconds per km -> "5:12 /km" */

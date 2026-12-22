@@ -1,6 +1,6 @@
 import { Panel, PanelHeader } from '@/components/ui/Panel';
 import { formatDayMonth } from '@/lib/domain/dates';
-import { describeSet, volumeKg } from '@/lib/domain/strength-log';
+import { summariseSets, volumeKg } from '@/lib/domain/strength-log';
 import type { StrengthSession } from '@/lib/domain/types';
 
 /** What an athlete lifted, session by session, for the coach reading it back. */
@@ -23,13 +23,11 @@ export function LiftLog({ sessions, names }: { sessions: StrengthSession[]; name
                 <dl className="mt-3 space-y-2">
                   {ids.map((id) => (
                     <div key={id} className="grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-                      <dt className="text-[13px] font-bold">{names[id] ?? 'Exercise'}</dt>
-                      <dd className="im-mono text-[12px] text-muted">
-                        {done
-                          .filter((l) => l.exerciseId === id)
-                          .sort((a, b) => a.setIndex - b.setIndex)
-                          .map(describeSet)
-                          .join(' · ')}
+                      <dt className="text-[14px] font-semibold">{names[id] ?? 'Exercise'}</dt>
+                      <dd className="im-mono text-[14px] text-muted">
+                        {summariseSets(
+                          done.filter((l) => l.exerciseId === id).sort((a, b) => a.setIndex - b.setIndex),
+                        )}
                       </dd>
                     </div>
                   ))}

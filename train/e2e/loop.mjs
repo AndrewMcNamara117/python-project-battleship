@@ -101,6 +101,7 @@ try {
     const c = await ctx('coach');
     const p = await c.newPage();
     await p.goto(`${BASE}/coach/athletes/demo-athlete-andrew`, { waitUntil: 'networkidle' });
+    await p.locator('summary', { hasText: 'Edit sessions' }).click();
     await p.waitForSelector('text=Prescribed sessions', { timeout: 15000 });
 
     const row = p.locator('li').filter({ hasText: todayLabel }).first();

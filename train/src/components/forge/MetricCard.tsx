@@ -36,19 +36,19 @@ export function MetricCard({
   emphasis?: boolean;
 }) {
   return (
-    <Panel className={`flex h-full flex-col p-5 sm:p-6 ${className ?? ''}`}>
+    <Panel className={`flex h-full flex-col p-4 sm:p-6 ${className ?? ''}`}>
       <p className="im-micro">{label}</p>
 
       <p
-        className={`im-figure mt-3.5 ${
-          emphasis ? 'text-[clamp(2.1rem,4.4vw,2.7rem)]' : 'text-[clamp(1.65rem,3.2vw,2.05rem)]'
+        className={`im-figure mt-2 ${
+          emphasis ? 'text-[clamp(1.6rem,4.4vw,2.7rem)]' : 'text-[clamp(1.6rem,3.2vw,2.05rem)]'
         }`}
       >
         <CountUp to={value} decimals={decimals} suffix={suffix} prefix={prefix} />
       </p>
 
       {meter != null && (
-        <div className="mt-4 h-px w-full bg-steel" aria-hidden>
+        <div className="mt-4 hidden h-px w-full bg-steel sm:block" aria-hidden>
           <div
             className="h-px bg-mint transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{ width: `${Math.min(100, Math.max(0, meter * 100))}%` }}
@@ -56,8 +56,8 @@ export function MetricCard({
         </div>
       )}
 
-      {note && <p className="mt-3.5 text-[12px] leading-relaxed text-ink-secondary">{note}</p>}
-      {children}
+      {note && <p className="mt-3.5 hidden text-[13px] leading-relaxed text-ink-secondary sm:block">{note}</p>}
+      {children && <div className="hidden sm:block">{children}</div>}
     </Panel>
   );
 }

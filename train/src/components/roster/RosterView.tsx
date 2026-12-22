@@ -115,9 +115,7 @@ export function RosterView({ roster, today, now, initialFilter = 'attention' }: 
       <WorkloadBand
         rows={workload}
         active={filter}
-        needing={counts.attention}
-        total={roster.length}
-        onShow={(kind) => { setFilter(filter === kind ? 'attention' : kind); setSearch(''); }}
+              onShow={(kind) => { setFilter(filter === kind ? 'attention' : kind); setSearch(''); }}
         onSelect={(row) => setSelection(selectAll(selection, row.athleteIds))}
         memberOf={(row) => roster.filter((e) => row.athleteIds.includes(e.athleteId))}
       />
@@ -131,10 +129,10 @@ export function RosterView({ roster, today, now, initialFilter = 'attention' }: 
               type="button"
               onClick={() => setFilter(key)}
               aria-pressed={active}
-              className={`rounded-xs border px-3 py-2 text-[11px] font-extrabold uppercase tracking-[0.14em] transition-colors ${
+              className={`rounded-xs px-4 py-2.5 text-[14px] font-semibold transition-colors ${
                 active
-                  ? 'border-mint bg-mint/10 text-mint'
-                  : 'border-hairline-strong text-ink-secondary hover:border-mint hover:text-mint'
+                  ? 'bg-steel text-ink'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {FILTER_LABELS[key]}
@@ -149,7 +147,7 @@ export function RosterView({ roster, today, now, initialFilter = 'attention' }: 
             onClick={() => setSelection(everyVisibleChosen
               ? deselectAll(selection, visibleIds)
               : selectAll(selection, visibleIds))}
-            className="rounded-xs border border-hairline-strong px-3 py-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink-secondary transition-colors hover:border-mint hover:text-mint"
+            className="rounded-xs px-3 py-2.5 text-[14px] font-semibold text-ink-secondary transition-colors hover:text-mint"
           >
             {everyVisibleChosen ? 'Clear these' : `Select these ${visible.length}`}
           </button>
@@ -177,7 +175,7 @@ export function RosterView({ roster, today, now, initialFilter = 'attention' }: 
         </Panel>
       ) : (
         <>
-          <ul className="mt-6 grid gap-3" aria-label="Athletes">
+          <ul className="mt-4 grid gap-2" aria-label="Athletes">
             {listed.map((entry) => (
               <li key={entry.athleteId}>
                 <AthleteRow
@@ -223,11 +221,9 @@ export function RosterView({ roster, today, now, initialFilter = 'attention' }: 
  * "Also need you elsewhere" says how much overlap there is without spending
  * the space to spell it out.
  */
-function WorkloadBand({ rows, active, needing, total, onShow, onSelect, memberOf }: {
+function WorkloadBand({ rows, active, onShow, onSelect, memberOf }: {
   rows: WorkloadRow[];
   active: RosterFilter;
-  needing: number;
-  total: number;
   onShow: (kind: WorkloadKind) => void;
   onSelect: (row: WorkloadRow) => void;
   memberOf: (row: WorkloadRow) => RosterEntry[];
@@ -235,12 +231,9 @@ function WorkloadBand({ rows, active, needing, total, onShow, onSelect, memberOf
   if (rows.length === 0) return null;
 
   return (
-    <Panel className="mt-4 p-5 sm:p-6">
+    <Panel className="mt-5 p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h2 className="im-micro">What the week needs</h2>
-        <p className="im-mono text-[11px] text-ink-tertiary">
-          {needing} of {total} need you
-        </p>
       </div>
 
       <ul className="mt-4 grid gap-1">
@@ -276,9 +269,6 @@ function WorkloadBand({ rows, active, needing, total, onShow, onSelect, memberOf
               </button>
 
               <div className="flex shrink-0 items-center gap-3">
-                <span className="im-mono text-[11px] text-ink-tertiary" aria-hidden>
-                  {on ? 'showing' : 'show'}
-                </span>
                 <button
                   type="button"
                   onClick={() => onSelect(row)}
@@ -312,15 +302,16 @@ function TodayStrip({
     { label: 'Check-ins to read', value: String(summary.checkInsToRead) },
     { label: 'Races within six weeks', value: String(summary.racesWithin.length) },
     { label: 'Programmes ending', value: String(summary.programmesEnding) },
-  ];
+    // a zero is not news
+  ].filter((item) => item.value !== '0');
 
   return (
-    <Panel className="p-5 sm:p-6">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+    <div>
+      <dl className="grid grid-cols-3 gap-x-4 gap-y-4 sm:flex sm:gap-10">
         {items.map((item) => (
-          <div key={item.label} className="min-w-0">
-            <dt className="im-micro">{item.label}</dt>
-            <dd className="mt-1.5 im-display text-[1.4rem] leading-none">{item.value}</dd>
+          <div key={item.label} className="flex min-w-0 flex-col-reverse justify-end">
+            <dt className="mt-1 text-[13px] leading-snug text-ink-secondary">{item.label}</dt>
+            <dd className="im-display text-[1.6rem] text-ink">{item.value}</dd>
           </div>
         ))}
       </dl>
@@ -334,7 +325,7 @@ function TodayStrip({
           — {summary.racesWithin[0].raceName} in {summary.racesWithin[0].days} days.
         </p>
       )}
-    </Panel>
+    </div>
   );
 }
 
@@ -402,7 +393,7 @@ function AthleteRow({ entry, today, now, active, selected, onToggle, open, onOpe
 
   return (
     <Panel
-      className={`min-w-0 p-5 transition-colors ${
+      className={`min-w-0 p-4 transition-colors sm:p-5 ${
         entry.signals.some((s) => isClinical(s.kind)) ? 'im-panel-clinical' : ''
       } ${selected ? 'border-mint/40' : ''}`}
     >
@@ -410,7 +401,7 @@ function AthleteRow({ entry, today, now, active, selected, onToggle, open, onOpe
         {/* basis-64 so the actions wrap BELOW on a phone rather than squeezing
             this column to nothing: with min-w-0 and no basis, a long sentence
             wrapped to one character per line and a card ran to 1053px. */}
-        <div className="flex min-w-0 flex-1 basis-64 gap-3.5">
+        <div className={`flex min-w-0 flex-1 gap-3.5 ${entry.conversation || hasCheckIn ? 'basis-64' : ''}`}>
           {/* a real checkbox: keyboard reachable, and it says whose it is */}
           <input
             type="checkbox"
@@ -423,13 +414,15 @@ function AthleteRow({ entry, today, now, active, selected, onToggle, open, onOpe
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* a mark only when it says something: an "information" dot was
                 near-invisible and only pushed the name out of line */}
-            {entry.topSignal && entry.topSignal.severity !== 'information' && (
+            {/* the signal line below carries its own mark; here it only repeats when
+                there is something urgent to pull the eye */}
+            {entry.topSignal?.severity === 'urgent' && (
               <span
                 aria-hidden
                 className={`size-2 shrink-0 rounded-full ${SEVERITY_DOT[entry.topSignal.severity]}`}
               />
             )}
-            <h3 className="im-display text-[1.05rem]">{entry.fullName}</h3>
+            <h3 className="text-[16px] font-semibold text-ink">{entry.fullName}</h3>
             {/* which of the week's concerns this athlete is part of, named
                 rather than counted: "3 concerns" above six sentences told a
                 coach nothing, and an athlete whose second signal was only
@@ -458,7 +451,7 @@ function AthleteRow({ entry, today, now, active, selected, onToggle, open, onOpe
 
           {/* the signals, each a sentence and a way to act on it */}
           {lead.length > 0 && (
-            <ul className="mt-3 grid gap-1.5">
+            <ul className="mt-1.5 grid gap-1.5">
               {lead.map((signal) => (
                 <SignalLine key={signal.kind} signal={signal} matched={matched} open={open} />
               ))}
@@ -496,7 +489,7 @@ function AthleteRow({ entry, today, now, active, selected, onToggle, open, onOpe
           )}
 
           {/* context: what they did last, what is next */}
-          <p className="mt-3 im-mono text-[11px] leading-relaxed text-ink-tertiary">
+          {(entry.lastCompletedName || entry.programmeName) && <p className="mt-2 text-[13px] leading-relaxed text-ink-tertiary">
             {entry.lastCompletedName
               ? `Last: ${entry.lastCompletedName}${
                   entry.daysSinceTraining === 0 ? ' today'
@@ -505,7 +498,7 @@ function AthleteRow({ entry, today, now, active, selected, onToggle, open, onOpe
               : 'Nothing logged yet'}
             {entry.nextSessionName && entry.nextSessionDate &&
               ` · Next: ${entry.nextSessionName}, ${formatDayMonth(entry.nextSessionDate)}`}
-          </p>
+          </p>}
         </div>
         </div>
 
@@ -529,9 +522,10 @@ function AthleteRow({ entry, today, now, active, selected, onToggle, open, onOpe
           )}
           <Link
             href={`/coach/athletes/${entry.athleteId}`}
-            className="inline-flex items-center rounded-xs border border-hairline-strong px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-ink-body transition-colors hover:border-mint hover:text-mint"
+            className="-my-1 -mr-2 inline-flex size-11 items-center justify-center rounded-xs text-[24px] leading-none text-ink-secondary transition-colors hover:text-mint"
           >
-            Open
+            <span className="sr-only">Open</span>
+            <span aria-hidden>›</span>
           </Link>
         </div>
       </div>

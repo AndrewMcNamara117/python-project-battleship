@@ -5,15 +5,14 @@ import { LogSessionForm } from '@/components/app/LogSessionForm';
 import { AppHeader, SectionHeading } from '@/components/forge/AppHeader';
 import { CompletedSummary } from '@/components/forge/CompletedSummary';
 import { EmptyState } from '@/components/forge/EmptyState';
-import { ForgeAssistant } from '@/components/forge/ForgeAssistant';
+import { WeekStrip } from '@/components/forge/WeekStrip';
 import { SessionCard, SessionRow } from '@/components/forge/SessionCard';
 import { Rise } from '@/components/motion/Rise';
 import { ButtonLink } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
 import { loadAthleteContext } from '@/lib/app-data';
 import { getRepo } from '@/lib/data';
-import { addDays, formatLongDate, WEEKDAY_FULL, weekdayIndex } from '@/lib/domain/dates';
-import { dailyMessage } from '@/lib/forge/assistant';
+import { addDays, formatDistance, formatLongDate } from '@/lib/domain/dates';
 
 export const metadata: Metadata = { title: 'Today' };
 
@@ -34,17 +33,9 @@ export default async function TodayPage() {
   const repo = await getRepo();
   const logged = await repo.listCompleted(ctx.session.userId, ctx.today, ctx.today);
 
-  const forge = dailyMessage({
-    profile: ctx.profile,
-    today: ctx.today,
-    week: ctx.week,
-    todaySessions: ctx.todaySessions,
-    completedThisWeek: ctx.completedThisWeek,
-    lastCheckIn: ctx.checkins[0] ?? null,
-    race: ctx.race,
-    daysToRace: ctx.daysToRace,
-    goalName: ctx.race?.name ?? null,
-  });
+  const coachSays = ctx.unreadCount
+    ? [...ctx.messages].reverse().find((m) => m.senderId !== ctx.session.userId)
+    : undefined;
 
   const tomorrow = addDays(ctx.today, 1);
   const tomorrowSessions = ctx.week.filter((w) => w.date === tomorrow);
@@ -58,26 +49,11 @@ export default async function TodayPage() {
   return (
     <AppPage>
       <AppHeader
-        eyebrow={WEEKDAY_FULL[weekdayIndex(ctx.today)]}
-        title={formatLongDate(ctx.today).replace(/^\w+,\s*/, '')}
-        lead={
-          lead && lead.type !== 'rest'
-            ? 'One session on the plan. Run it as written.'
-            : 'Nothing prescribed today.'
-        }
-        figure={
-          ctx.daysToRace != null
-            ? { value: ctx.daysToRace, label: `days to ${ctx.race?.name ?? 'race'}` }
-            : undefined
-        }
-        action={
-          <ButtonLink href="/app/calendar" variant="ghost" size="sm">
-            Full calendar
-          </ButtonLink>
-        }
+        title={formatLongDate(ctx.today)}
+        answer={ctx.daysToRace != null ? `${ctx.daysToRace} days to ${ctx.race?.name ?? 'race day'}` : undefined}
       />
 
-      <div className="mt-7 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:items-start">
+      <div className="mt-6 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:items-start">
         {/* ---- the session ---- */}
         <div className="min-w-0 space-y-5">
           {!lead && (
@@ -103,27 +79,20 @@ export default async function TodayPage() {
                     happens today, not in the session you would replace this with.
                   </p>
                 ) : lead.type === 'strength' ? (
-                  <div>
-                    <p className="text-[14px] leading-relaxed text-ink-secondary">
-                      Strength is logged set by set in the session player, so the loads and RPE stay
-                      with the exercise they belong to.
-                    </p>
-                    <ButtonLink href="/app/strength" className="mt-5">
-                      Open the session player
-                    </ButtonLink>
-                  </div>
+                  <ButtonLink href="/app/strength" size="lg" className="w-full sm:w-auto">
+                    {lead.status === 'completed' ? 'View session' : 'Start session'}
+                  </ButtonLink>
                 ) : (
                   <>
-                  <p className="mb-6 text-[13px] text-ink-secondary">
-                    Ran with a watch?{' '}
-                    <Link href="/app/activities" className="font-bold text-mint hover:underline">
-                      Import the file
-                    </Link>{' '}
-                    and it logs itself, with the route and splits. No watch?{' '}
-                    <Link href="/app/record" className="font-bold text-mint hover:underline">
-                      Record it here
+                  <p className="mb-5 text-[14px] text-ink-secondary">
+                    <Link href="/app/activities" className="font-semibold text-mint hover:underline">
+                      Import from your watch
                     </Link>
-                    .
+                    ,{' '}
+                    <Link href="/app/record" className="font-semibold text-mint hover:underline">
+                      record it here
+                    </Link>
+                    , or log it yourself:
                   </p>
                   <LogSessionForm
                     workout={lead}
@@ -173,35 +142,42 @@ export default async function TodayPage() {
 
         {/* ---- context, deliberately secondary ---- */}
         <div className="min-w-0 space-y-5">
+          {coachSays && (
+            <Rise delay={40}>
+              <Link href="/app/coach" className="block">
+                <Panel className="p-5 sm:p-6">
+                  <p className="im-micro text-mint">New from your coach</p>
+                  <p className="mt-1.5 line-clamp-3 text-[15px] leading-relaxed text-ink-body">{coachSays.body}</p>
+                </Panel>
+              </Link>
+            </Rise>
+          )}
+
           <Rise delay={60}>
-            <ForgeAssistant message={forge} />
+            <WeekStrip
+              week={ctx.week}
+              weekStart={ctx.weekStart}
+              today={ctx.today}
+              soFar={ctx.stats.weekSoFar}
+              actualLabel={formatDistance(ctx.stats.weeklyActualKm, units)}
+              targetLabel={formatDistance(ctx.stats.weeklyTargetKm, units)}
+            />
           </Rise>
 
           <Rise delay={100}>
             <Panel className="p-5 sm:p-6">
-              <SectionHeading label={`Tomorrow · ${WEEKDAY_FULL[weekdayIndex(tomorrow)]}`} />
+              <SectionHeading label="Tomorrow" />
               {tomorrowSessions.length ? (
-                <ul className="mt-5 space-y-4">
+                <ul className="mt-3 space-y-4">
                   {tomorrowSessions.map((s) => (
                     <li key={s.id}>
                       <SessionRow workout={s} units={units} />
-                      {s.mainSet && (
-                        <p className="mt-2.5 pl-[22px] text-[12px] leading-relaxed text-ink-secondary">
-                          {s.mainSet}
-                        </p>
-                      )}
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="mt-4 text-[14px] text-ink-secondary">Nothing scheduled.</p>
               )}
-              <Link
-                href="/app/calendar"
-                className="mt-6 block border-t border-hairline pt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-ink-secondary transition-colors hover:text-mint"
-              >
-                See the week
-              </Link>
             </Panel>
           </Rise>
         </div>

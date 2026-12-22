@@ -7,6 +7,7 @@ import { AppPage } from '@/components/app/PageHeader';
 import { AppHeader, SectionHeading } from '@/components/forge/AppHeader';
 import { EmptyState } from '@/components/forge/EmptyState';
 import { Rise } from '@/components/motion/Rise';
+import { More } from '@/components/ui/More';
 import { Panel } from '@/components/ui/Panel';
 import { requireSession } from '@/lib/auth';
 import { getRepo } from '@/lib/data';
@@ -37,17 +38,15 @@ export default async function ActivitiesPage() {
     <AppPage>
       <AppHeader
         eyebrow="Activities"
-        title="From the watch"
+        title="Runs"
         lead="Import a file and it lands on the session it belongs to. Your coach sees the route, the splits and the heart rate beside what they wrote."
-        figure={thisWeek.length ? { value: distanceLabel(weekM, units), label: 'from files this week' } : undefined}
+        answer={thisWeek.length ? `${distanceLabel(weekM, units)} this week` : undefined}
       />
 
       <Rise>
-        <Panel className="mt-7 p-5 sm:p-6">
-          <SectionHeading label="Import" />
-          <div className="mt-4">
-            <ImportDropzone />
-          </div>
+        <Panel className="mt-6 px-5 py-1.5">
+          <More label="Import from your watch">
+          <ImportDropzone />
           <details className="group mt-5 text-[13px] text-ink-secondary">
             <summary className="cursor-pointer font-bold text-ink-body marker:text-mint">Where do I find the file?</summary>
             <ul className="mt-3 space-y-2 leading-relaxed">
@@ -57,12 +56,13 @@ export default async function ActivitiesPage() {
               <li><strong className="text-ink-body">Apple Watch</strong> — use an app that exports .fit or .gpx (HealthFit, RunGap). Direct sync needs the phone app, which is not built yet.</li>
             </ul>
           </details>
+          </More>
         </Panel>
       </Rise>
 
-      <section className="mt-9" aria-labelledby="activity-list">
+      <section className="mt-6" aria-labelledby="activity-list">
         <SectionHeading
-          label="Recorded"
+          label="Your runs"
           action={
             unattached ? (
               <span className="im-micro text-status-progress">
@@ -93,9 +93,9 @@ export default async function ActivitiesPage() {
           Activity settings
         </h2>
         <Rise delay={60}>
-          <Panel className="p-5 sm:p-6">
-            <SectionHeading label="Zones, privacy and sharing" />
-            <div className="mt-5 max-w-xl">
+          <Panel className="px-5 py-1.5">
+            <More label="Zones, privacy and sharing">
+            <div className="max-w-xl pb-3">
               <ActivitySettings
                 maxHeartRate={profile.maxHeartRate}
                 privacyTrimM={profile.privacyTrimM}
@@ -103,6 +103,7 @@ export default async function ActivitiesPage() {
                 notifySocial={profile.notifySocial}
               />
             </div>
+            </More>
           </Panel>
         </Rise>
       </section>

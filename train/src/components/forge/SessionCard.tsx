@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { Panel } from '@/components/ui/Panel';
 import { StatusTag, sessionLabel, sessionTone } from '@/components/ui/StatusTag';
-import { IntensityScale } from './IntensityScale';
 import { SessionGlyph } from './SessionGlyph';
 import { formatDistance, formatMinutes, formatPaceRange } from '@/lib/domain/dates';
 import { explainSession } from '@/lib/forge/assistant';
-import { WORKOUT_TYPE_LABELS, type ScheduledWorkout, type Units } from '@/lib/domain/types';
+import { type ScheduledWorkout, type Units } from '@/lib/domain/types';
 import { effortFeel, zoneBpm, zoneFeel } from '@/lib/domain/plain';
 
 /**
@@ -39,97 +38,75 @@ export function SessionCard({
   className?: string;
 }) {
   const isRest = workout.type === 'rest';
-  const done = workout.status === 'completed';
+  const facts = [
+    workout.distanceKm != null ? formatDistance(workout.distanceKm, units) : null,
+    workout.durationMinutes != null ? formatMinutes(workout.durationMinutes) : null,
+    workout.paceRange ? formatPaceRange(workout.paceRange, units) : null,
+  ].filter(Boolean);
+  // how it should feel first, then the number for anyone training by it
+  const feel = [
+    workout.hrZone != null
+      ? [`Zone ${workout.hrZone}`, zoneFeel(workout.hrZone), zoneBpm(workout.hrZone, maxHr)].filter(Boolean).join(', ')
+      : null,
+    workout.rpeTarget != null ? `Effort ${workout.rpeTarget}/10, ${effortFeel(workout.rpeTarget)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Panel
-      edge={!isRest && !done && workout.status === 'scheduled'}
-      className={`flex flex-col ${size === 'lead' ? 'p-6 sm:p-8' : 'p-5 sm:p-6'} ${className ?? ''}`}
+      className={`flex flex-col ${size === 'lead' ? 'p-5 sm:p-8' : 'p-5 sm:p-6'} ${className ?? ''}`}
     >
       {/* what it is */}
-      <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          {/* The glyph says what KIND of work this is before a word is read.
-              Today was the one screen the design system never reached: a 22K
-              long run and a set of 400s arrived as identical rows of text.
-              Type and status are both real fields, so the mark is truthful —
-              it is the same component the calendar and the week list use, not
-              a second visual language invented for this card. */}
-          <p className="im-micro flex items-center gap-2">
-            <SessionGlyph type={workout.type} status={workout.status} />
-            {WORKOUT_TYPE_LABELS[workout.type]}
-          </p>
-          <h2
-            className={`im-display im-display-tight mt-3 text-ink ${
-              size === 'lead' ? 'text-[clamp(1.5rem,3.4vw,2.15rem)]' : 'text-[1.25rem]'
-            }`}
-          >
+          <h2 className={`im-display text-ink ${size === 'lead' ? 'text-[1.5rem]' : 'text-[1.2rem]'}`}>
             {workout.name}
           </h2>
+          {!isRest && facts.length > 0 && (
+            <p className="im-mono mt-2 text-[16px] font-semibold text-ink-body">{facts.join(' · ')}</p>
+          )}
+          {!isRest && feel && <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{feel}</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {!isRest && <IntensityScale intensity={workout.intensity} showLabel={size === 'lead'} />}
+        {workout.status === 'scheduled' ? (
+          <SessionGlyph type={workout.type} status={workout.status} className="mt-1 shrink-0" />
+        ) : (
           <StatusTag tone={sessionTone(workout.status)}>{sessionLabel(workout.status)}</StatusTag>
-        </div>
+        )}
       </div>
 
-      {/* why it exists — the line most training apps leave out */}
+      {/* why it exists, in one line */}
       {purpose && !isRest && (
-        <p className="mt-5 border-l-2 border-steel pl-4 text-[14px] leading-relaxed text-ink-body">
-          {explainSession(workout)}
-        </p>
+        <p className="mt-4 text-[15px] leading-relaxed text-ink-body">{explainSession(workout)}</p>
       )}
 
-      {/* the numbers to hold */}
-      {!isRest && (
-        <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-5 border-t border-hairline pt-5 sm:grid-cols-4">
-          {workout.distanceKm != null && (
-            <Metric label="Distance" value={formatDistance(workout.distanceKm, units)} />
+      {/* how to run it. Strength is set out exercise by exercise in the player,
+          so repeating its summary here only said the same thing three times */}
+      {workout.type !== 'strength' && (
+        <>
+          {(workout.warmUp || workout.mainSet || workout.coolDown) && (
+            <SessionStructure
+              warmUp={workout.warmUp}
+              mainSet={workout.mainSet}
+              coolDown={workout.coolDown}
+              className="mt-5"
+            />
           )}
-          {workout.durationMinutes != null && (
-            <Metric label="Duration" value={formatMinutes(workout.durationMinutes)} />
+          {workout.notes && (
+            <p className="mt-4 text-[14px] leading-relaxed text-ink-secondary">{workout.notes}</p>
           )}
-          {workout.paceRange && <Metric label="Pace" value={formatPaceRange(workout.paceRange, units)} />}
-          {workout.hrZone != null && <Metric label="Heart rate" value={`Zone ${workout.hrZone}`} note={[zoneFeel(workout.hrZone), zoneBpm(workout.hrZone, maxHr)].filter(Boolean).join(' · ')} />}
-          {workout.rpeTarget != null && <Metric label="Effort" value={`${workout.rpeTarget}/10`} note={effortFeel(workout.rpeTarget)} />}
-        </dl>
-      )}
-
-      {/* how to run it */}
-      {(workout.warmUp || workout.mainSet || workout.coolDown) && (
-        <SessionStructure
-          warmUp={workout.warmUp}
-          mainSet={workout.mainSet}
-          coolDown={workout.coolDown}
-          className="mt-6 border-t border-hairline pt-5"
-        />
-      )}
-
-      {workout.notes && (
-        <p className="mt-5 border-t border-hairline pt-4 text-[13px] leading-relaxed text-ink-secondary">
-          {workout.notes}
-        </p>
+        </>
       )}
 
       {workout.coachNote && (
-        <div className="mt-5 border-l-2 border-mint bg-mint/5 px-5 py-4">
-          <p className="im-micro text-mint">From your coach</p>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink-body">{workout.coachNote}</p>
+        <div className="mt-5 rounded-xs bg-slate px-4 py-3.5">
+          <p className="im-micro">From your coach</p>
+          <p className="mt-1 text-[15px] leading-relaxed text-ink-body">{workout.coachNote}</p>
         </div>
       )}
 
-      {children && <div className="mt-6 border-t border-hairline pt-5">{children}</div>}
+      {children && <div className="mt-6">{children}</div>}
     </Panel>
-  );
-}
-
-function Metric({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div>
-      <dt className="im-micro">{label}</dt>
-      <dd className="im-mono mt-2 text-[15px] font-extrabold text-ink">{value}</dd>
-      {note && <dd className="mt-1 text-[11px] leading-snug text-ink-tertiary">{note}</dd>}
-    </div>
   );
 }
 
@@ -190,27 +167,21 @@ export function SessionRow({
   units?: Units;
   showDate?: string;
 }) {
-  const done = workout.status === 'completed';
   const missed = workout.status === 'missed';
 
   return (
     <div className="flex items-center gap-3.5">
-      <span
-        aria-hidden
-        className={`block h-9 w-0.5 shrink-0 rounded-[1px] ${
-          done ? 'bg-status-completed' : missed ? 'bg-status-missed/60' : 'bg-steel'
-        }`}
-      />
+      <SessionGlyph type={workout.type} status={workout.status} className="shrink-0" />
       <span className="min-w-0 flex-1">
         {showDate && <span className="im-micro block text-[9px]">{showDate}</span>}
         <span
-          className={`block truncate text-[13px] font-semibold ${
+          className={`block truncate text-[15px] font-semibold ${
             missed ? 'text-ink-tertiary line-through' : 'text-ink-body'
           }`}
         >
           {workout.name}
         </span>
-        <span className="im-mono mt-1 block text-[10px] tracking-[0.1em] text-ink-secondary">
+        <span className="im-mono mt-0.5 block text-[13px] text-ink-secondary">
           {workout.type === 'rest'
             ? 'Rest'
             : [

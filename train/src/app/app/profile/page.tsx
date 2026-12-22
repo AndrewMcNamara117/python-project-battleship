@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AppPage, PageHeader } from '@/components/app/PageHeader';
+import { SignOutButton } from '@/components/app/SignOutButton';
 import { Rise } from '@/components/motion/Rise';
 import { Badge } from '@/components/ui/Badge';
 import { ButtonLink } from '@/components/ui/Button';
@@ -201,6 +202,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             </Panel>
           </Rise>
         </div>
+      </div>
+      {/* on a phone the top bar has no room for it */}
+      <div className="mt-6 text-center lg:hidden">
+        <SignOutButton />
       </div>
     </AppPage>
   );

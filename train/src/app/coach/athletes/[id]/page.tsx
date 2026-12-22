@@ -12,6 +12,7 @@ import {
 } from '@/components/charts/TrainingCharts';
 import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal';
 import { Badge } from '@/components/ui/Badge';
+import { More } from '@/components/ui/More';
 import { Panel, PanelHeader } from '@/components/ui/Panel';
 import { requireCoach } from '@/lib/auth';
 import { getRepo } from '@/lib/data';
@@ -161,7 +162,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
           charts. A row of jumps keeps every part one tap away. */}
       <nav
         aria-label="On this page"
-        className="sticky top-[52px] z-20 -mx-5 mt-6 flex gap-1 overflow-x-auto border-b border-line bg-onyx/95 px-5 py-2 backdrop-blur lg:hidden"
+        className="sticky top-14 z-20 -mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-line bg-onyx/95 px-4 sm:-mx-5 sm:px-5 py-2 backdrop-blur lg:hidden"
       >
         {[
           ['#week', 'Week'],
@@ -181,7 +182,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
         ))}
       </nav>
 
-      <RevealGroup className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <RevealGroup className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         <RevealItem>
           <StatCard
             label="Block adherence"
@@ -199,7 +200,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
             label="Load ratio"
             value={load.ratio ?? 0}
             decimals={2}
-            note={load.ratio == null ? 'Needs four weeks of scored sessions.' : 'Effort × minutes, last 7 days against the 28-day average.'}
+            note={load.ratio == null ? 'Needs four weeks of scored sessions.' : 'This week against the last four.'}
           />
         </RevealItem>
         <RevealItem>
@@ -244,12 +245,16 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
 
           <Reveal delay={0.05}>
             <span id="sessions" className="block scroll-mt-28" />
+            <Panel className="px-5 py-1.5">
+            <More label="Edit sessions">
             <SessionEditor
               athleteId={id}
               sessions={scheduled
                 .filter((w) => w.date >= addDays(today, -7))
                 .slice(0, 24)}
             />
+            </More>
+            </Panel>
             {extraction && <SaveAsTemplate preview={extraction} athleteId={id} />}
           </Reveal>
 
@@ -273,6 +278,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
             </Panel>
           </Reveal>
 
+          <More label="Long run, pace and heart rate">
           <div className="grid min-w-0 gap-5 lg:grid-cols-2">
             <Reveal delay={0.08}>
               <Panel className="h-full p-6 sm:p-8">
@@ -305,6 +311,7 @@ export default async function AthleteDetailPage({ params }: { params: Promise<{ 
               </Panel>
             </Reveal>
           </div>
+          </More>
 
           <div className="grid min-w-0 gap-6">
             <Reveal delay={0.145}>

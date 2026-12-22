@@ -30,11 +30,11 @@ export function WeekStrip({
   const days = weekDates(weekStart);
 
   return (
-    <Panel className="flex h-full flex-col p-5 sm:p-6">
+    <Panel className="p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
         <p className="im-micro">This week</p>
         {soFar.prescribed > 0 && (
-          <p className="im-mono text-[12px] font-bold text-mint">
+          <p className="text-[14px] text-ink-secondary">
             {soFar.completed} of {soFar.prescribed} so far
           </p>
         )}
@@ -60,23 +60,23 @@ export function WeekStrip({
 
           return (
             <li key={date} className="text-center">
-              <span className="im-micro block text-[9px]">{WEEKDAY_LABELS[i]}</span>
+              <span className="block text-[12px] text-ink-secondary">{WEEKDAY_LABELS[i]}</span>
               <Link
                 href="/app/calendar"
                 aria-label={`${WEEKDAY_LABELS[i]} ${date}: ${state}${
                   sessions.length ? ` — ${sessions.map((s) => s.name).join(', ')}` : ''
                 }`}
-                className={`mt-2 flex h-10 items-center justify-center rounded-xs border text-[11px] font-bold transition-colors ${
+                className={`mt-2 flex h-10 items-center justify-center rounded-xs text-[14px] font-bold transition-colors ${
                   done
-                    ? 'border-status-completed/60 bg-status-completed/15 text-status-completed'
+                    ? 'bg-status-completed/15 text-status-completed'
                     : missed
-                      ? 'border-status-missed/45 text-status-missed'
+                      ? 'bg-status-missed/10 text-status-missed'
                       : rest
-                        ? 'border-hairline text-ink-tertiary'
+                        ? 'bg-slate/50 text-ink-tertiary'
                         : sessions.length
-                          ? 'border-hairline-strong text-ink-secondary hover:border-mint/50'
-                          : 'border-hairline text-ink-faint'
-                } ${isToday ? 'ring-1 ring-mint/60' : ''}`}
+                          ? 'bg-slate text-ink-secondary hover:text-mint'
+                          : 'bg-slate/50 text-ink-faint'
+                } ${isToday ? 'ring-2 ring-mint' : ''}`}
               >
                 <span aria-hidden>{done ? '✓' : missed ? '✕' : rest ? '—' : sessions.length ? '•' : ''}</span>
               </Link>
@@ -85,7 +85,7 @@ export function WeekStrip({
         })}
       </ol>
 
-      <p className="mt-auto border-t border-hairline pt-4 text-[12px] text-ink-secondary" style={{ marginTop: 'auto' }}>
+      <p className="mt-4 text-[14px] text-ink-secondary">
         <span className="im-mono font-bold text-ink-body">{actualLabel}</span> of {targetLabel} prescribed
       </p>
     </Panel>

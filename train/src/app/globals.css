@@ -65,6 +65,8 @@
   --color-line-2: rgba(230, 230, 230, 0.17);
   --color-warn: #ffb648;
   --color-alert: #ff6b5a;
+  /* the coach's "look at this" marks; undefined until now, so they drew nothing */
+  --color-amber: #ffb648;
 
   /* ============================================================
      TYPE — Montserrat, self-hosted. --font-im-sans is set by
@@ -526,4 +528,91 @@ input[type="range"].im-range::-moz-range-thumb {
 /* ---- safe area for mobile bottom nav ---- */
 .im-safe-b {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ============================================================
+   THE CALM LAYER — signed-in screens only (.im-app, set by AppShell)
+
+   The app is read mid-session, on a phone, by people who did not design it.
+   So inside it: sentence case, one text size for labels, flat rounded
+   surfaces, no accent edges. Mint means "press this" or "done", nothing else.
+   The public site keeps the louder brand voice above.
+   ============================================================ */
+.im-app {
+  --radius-xs: 10px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+}
+.im-app .uppercase:not(.im-wordmark),
+.im-app .im-micro,
+.im-app .im-micro-lg,
+.im-app .im-eyebrow,
+.im-app .im-display {
+  text-transform: none;
+}
+.im-app [class*="tracking-["]:not(.im-wordmark),
+.im-app .im-mono {
+  letter-spacing: 0;
+}
+.im-app .im-micro,
+.im-app .im-micro-lg,
+.im-app .im-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.im-app .im-display {
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+/* nothing in the app is set smaller than 12px */
+.im-app :is(.text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]):not(.im-wordmark) {
+  font-size: 12px;
+}
+.im-app .im-panel {
+  background: var(--color-charcoal);
+  border-color: transparent;
+  box-shadow: none;
+}
+.im-app .im-panel-clinical {
+  border-left-color: var(--color-status-missed);
+}
+.im-app .im-edge::before,
+.im-app .im-grain::after,
+.im-app.im-grain::after {
+  display: none;
+}
+
+/* statuses are stored lowercase and used to be shouted; now they are words */
+.im-app .uppercase:not(.im-wordmark)::first-letter {
+  text-transform: uppercase;
+}
+
+.im-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink-body);
+}
+.im-more > summary::-webkit-details-marker {
+  display: none;
+}
+.im-more > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: solid var(--color-ink-tertiary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.2s var(--ease-forge);
+}
+.im-more[open] > summary::after {
+  transform: rotate(-135deg);
 }

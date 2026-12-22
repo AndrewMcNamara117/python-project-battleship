@@ -40,7 +40,7 @@ function SectionTabs({ sections }: { sections: NavSection[] }) {
               <Link
                 href={page.href}
                 aria-current={active ? 'page' : undefined}
-                className={`relative block px-3 py-3 text-[12px] font-bold uppercase tracking-[0.1em] transition-colors duration-200 ${
+                className={`relative block px-3 py-3 text-[14px] font-semibold transition-colors duration-200 ${
                   active ? 'text-ink-body' : 'text-ink-tertiary hover:text-ink-body'
                 }`}
               >
@@ -95,7 +95,7 @@ function Rail({ items, sub }: { items: (NavItem | NavSection)[]; sub: string }) 
                           />
                         )}
                         <NavIcon name={item.icon} className={`size-4.5 ${active ? 'text-mint' : ''}`} />
-                        <span className="font-bold uppercase tracking-[0.1em]">{item.label}</span>
+                        <span className="font-semibold">{item.label}</span>
                       </Link>
                     </li>
                   );
@@ -140,7 +140,7 @@ function BottomNav({ items }: { items: (NavItem | NavSection)[] }) {
                 )}
                 {active && reduced && <span className="absolute inset-x-5 top-0 h-0.5 bg-mint" />}
                 <NavIcon name={item.icon} className="size-5.5" />
-                <span className="text-[9px] font-bold uppercase tracking-[0.14em]">{item.short}</span>
+                <span className="text-[12px] font-semibold">{item.short}</span>
               </Link>
             </li>
           );
@@ -166,9 +166,9 @@ export function AppShell({
   topBar: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh bg-onyx">
+    <div className="im-app flex min-h-dvh bg-onyx">
       <Rail items={items} sub={sub} />
-      <div className="im-grain relative flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         {topBar}
         <main id="main" className="relative z-2 flex-1 pb-24 lg:pb-0">
           <SectionTabs sections={items.filter((i): i is NavSection => 'pages' in i)} />

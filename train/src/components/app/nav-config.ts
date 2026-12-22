@@ -29,7 +29,6 @@ export const ATHLETE_SECTIONS: NavSection[] = [
     href: '/app/today', label: 'Today', short: 'Today', icon: 'today', group: 'train',
     pages: [
       { href: '/app/today', label: 'Today' },
-      { href: '/app', label: 'Overview' },
       { href: '/app/coach', label: 'Coach' },
     ],
   },
@@ -74,6 +73,9 @@ export const ATHLETE_SECTIONS: NavSection[] = [
     ],
   },
 ];
+
+/** The bottom bar. "You" is the person icon in the top corner, where every other app keeps it. */
+export const ATHLETE_MOBILE_NAV = ATHLETE_SECTIONS.filter((s) => s.href !== '/app/profile');
 
 export const NAV_GROUPS: { key: NavItem['group']; label: string }[] = [
   { key: 'train', label: 'Train' },

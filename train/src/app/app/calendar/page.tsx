@@ -23,13 +23,8 @@ export default async function CalendarPage() {
     <AppPage>
       <AppHeader
         eyebrow={program?.name ?? 'Your programme'}
-        title="Calendar"
+        title="Your plan"
         lead="Every prescribed session, what happened, and what is still ahead. Session type is the mark; status is how it is drawn."
-        figure={
-          ctx.daysToRace != null
-            ? { value: ctx.daysToRace, label: 'days to race' }
-            : undefined
-        }
       />
       <div className="mt-7">
         <CalendarView initialWorkouts={workouts} units={ctx.profile.units} today={ctx.today} maxHr={ctx.profile.maxHeartRate} />

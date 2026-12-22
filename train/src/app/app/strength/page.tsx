@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { AppPage } from '@/components/app/PageHeader';
-import { AppHeader, SectionHeading } from '@/components/forge/AppHeader';
-import { Rise } from '@/components/motion/Rise';
-import { Badge } from '@/components/ui/Badge';
+import { AppHeader } from '@/components/forge/AppHeader';
+import { More } from '@/components/ui/More';
 import { Panel } from '@/components/ui/Panel';
 import { loadAthleteContext } from '@/lib/app-data';
 import { getRepo } from '@/lib/data';
@@ -89,20 +88,16 @@ export default async function StrengthPage() {
     ? Object.fromEntries(blocks.map((b) => [b.exerciseId, liftHistory(logged, b.exerciseId, target.date)]))
     : {};
 
-  const doneThisBlock = ctx.buckets.reduce((a, b) => a + b.strengthCompleted, 0);
-  const plannedThisBlock = ctx.buckets.reduce((a, b) => a + b.strengthPlanned, 0);
 
   return (
     <AppPage>
       <AppHeader
-        eyebrow="Strength & conditioning"
-        title={target?.date === ctx.today ? "Today's strength session" : 'Your strength plan'}
-        lead="Two sessions a week, written around the running rather than bolted onto it. This is the work that keeps you on the road."
-        figure={{ value: `${doneThisBlock}/${plannedThisBlock}`, label: 'sessions this block' }}
+        title={target?.name ?? 'Strength'}
+        answer={target ? (target.date === ctx.today ? 'Today' : formatDayMonth(target.date)) : undefined}
       />
 
       {template ? (
-        <div className="mt-8">
+        <div className="mt-5">
           <SessionPlayer
             template={template}
             exercises={exercises}
@@ -125,38 +120,22 @@ export default async function StrengthPage() {
         </Panel>
       )}
 
-      <section className="mt-12">
-        <SectionHeading label="Scheduled strength" />
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          {upcomingStrength.map((w) => {
-            const count = (componentsBySession.get(w.id) ?? []).filter((c) => c.kind === 'exercise').length;
-            return (
-              <Rise key={w.id}>
-                <Panel hover className="p-6">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="im-micro">{formatDayMonth(w.date)}</p>
-                    <Badge tone={w.status === 'completed' ? 'green' : 'neutral'}>
-                      {w.status === 'completed' ? 'Done' : 'Scheduled'}
-                    </Badge>
-                  </div>
-                  <h3 className="mt-4 text-[15px] font-bold">{w.name}</h3>
-                  {count > 0 && (
-                    <p className="mt-2 text-[12px] leading-relaxed text-ink-secondary">
-                      {count} exercises
-                      {w.durationMinutes ? ` · about ${w.durationMinutes} minutes` : ''}
-                    </p>
-                  )}
-                </Panel>
-              </Rise>
-            );
-          })}
-          {!upcomingStrength.length && (
-            <Panel className="p-6">
-              <p className="text-[14px] text-ink-secondary">No strength sessions scheduled in the next two weeks.</p>
-            </Panel>
-          )}
-        </div>
-      </section>
+      {upcomingStrength.filter((w) => w.id !== target?.id).length > 0 && (
+        <Panel className="mx-auto mt-4 max-w-[640px] px-5 py-1.5">
+          <More label="Coming up">
+            <ul className="space-y-3 pb-3">
+              {upcomingStrength
+                .filter((w) => w.id !== target?.id)
+                .map((w) => (
+                  <li key={w.id} className="flex items-baseline justify-between gap-4 text-[15px]">
+                    <span>{w.name}</span>
+                    <span className="shrink-0 text-[14px] text-ink-secondary">{formatDayMonth(w.date)}</span>
+                  </li>
+                ))}
+            </ul>
+          </More>
+        </Panel>
+      )}
     </AppPage>
   );
 }

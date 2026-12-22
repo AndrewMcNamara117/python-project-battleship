@@ -107,3 +107,10 @@ export function describeSet(l: Pick<StrengthSetLog, 'weightKg' | 'reps'>): strin
   if (w && l.reps != null) return `${w} × ${l.reps}`;
   return w ?? (l.reps != null ? `${l.reps} reps` : 'done');
 }
+
+/** "3 × 60 kg × 8" when every set was the same, else each set in turn. */
+export function summariseSets(sets: Pick<StrengthSetLog, 'weightKg' | 'reps'>[]): string {
+  const said = sets.map(describeSet);
+  if (said.length > 1 && said.every((x) => x === said[0])) return said[0] === 'done' ? `${said.length} sets` : `${said.length} × ${said[0]}`;
+  return said.join(', ');
+}

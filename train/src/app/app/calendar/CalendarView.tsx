@@ -9,6 +9,7 @@ import { SessionCard } from '@/components/forge/SessionCard';
 import { SessionGlyph } from '@/components/forge/SessionGlyph';
 import { StatusTag, sessionLabel, sessionTone } from '@/components/ui/StatusTag';
 import { Button } from '@/components/ui/Button';
+import { More } from '@/components/ui/More';
 import { Panel } from '@/components/ui/Panel';
 import {
   addDays,
@@ -180,10 +181,10 @@ export function CalendarView({
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => setView(v)}
-                className={`rounded-xs border px-4 py-2 text-[10px] font-bold uppercase tracking-[0.18em] transition-colors ${
+                className={`rounded-xs px-4 py-2 text-[14px] font-semibold capitalize transition-colors ${
                   view === v
-                    ? 'border-mint bg-mint/10 text-ink'
-                    : 'border-hairline-strong text-ink-secondary hover:text-ink'
+                    ? 'bg-steel text-ink'
+                    : 'text-ink-secondary hover:text-ink'
                 }`}
               >
                 {v}
@@ -217,7 +218,7 @@ export function CalendarView({
       {view === 'week' && (
         // days stack on a phone; seven columns from sm, scrolling only if they must
         <div className="im-scroll mt-7 sm:overflow-x-auto">
-          <div className="grid grid-cols-1 gap-px bg-hairline sm:min-w-[880px] sm:grid-cols-7">
+          <div className="grid grid-cols-1 gap-px overflow-hidden rounded-md bg-hairline sm:min-w-[880px] sm:grid-cols-7">
             {dates.map((date, i) => {
               const sessions = byDate.get(date) ?? [];
               const isToday = date === today;
@@ -230,12 +231,12 @@ export function CalendarView({
                   }}
                   onDragLeave={() => setDropTarget((d) => (d === date ? null : d))}
                   onDrop={() => onDrop(date)}
-                  className={`p-3.5 transition-colors sm:min-h-[300px] ${
+                  className={`flex items-start gap-4 p-3.5 transition-colors sm:block sm:min-h-[300px] ${
                     dropTarget === date ? 'bg-mint/8' : isToday ? 'bg-slate' : 'bg-charcoal'
                   }`}
                 >
-                  <div className="flex items-baseline justify-between">
-                    <span className={`im-micro ${isToday ? 'text-mint' : ''}`}>
+                  <div className="w-9 shrink-0 pt-0.5 sm:flex sm:w-auto sm:items-baseline sm:justify-between">
+                    <span className={`im-micro block ${isToday ? 'text-mint' : ''}`}>
                       {WEEKDAY_LABELS[i]}
                     </span>
                     <span
@@ -247,7 +248,7 @@ export function CalendarView({
                     </span>
                   </div>
 
-                  <ul className="mt-3.5 space-y-2">
+                  <ul className="min-w-0 flex-1 space-y-3 sm:mt-3.5 sm:space-y-2">
                     {sessions.map((w) => (
                       <li key={w.id}>
                         <div
@@ -255,15 +256,15 @@ export function CalendarView({
                           onDragStart={() => setDragging(w.id)}
                           onDragEnd={() => setDragging(null)}
                           onClick={() => setSelected(w.id === selected ? null : w.id)}
-                          className={`im-panel cursor-pointer p-3 transition-colors ${
+                          className={`cursor-pointer rounded-xs transition-colors sm:bg-slate sm:p-3 ${
                             dragging === w.id ? 'opacity-40' : ''
-                          } ${selected === w.id ? 'border-mint/50' : ''}`}
+                          } ${selected === w.id ? 'text-mint' : ''}`}
                         >
                           <div className="flex items-start gap-2.5">
                             <SessionGlyph type={w.type} status={w.status} className="mt-0.5 shrink-0" />
                             <span className="min-w-0 flex-1">
                               <span
-                                className={`block truncate text-[12px] font-semibold ${
+                                className={`block truncate text-[15px] font-semibold sm:text-[13px] ${
                                   w.status === 'missed'
                                     ? 'text-ink-tertiary line-through'
                                     : 'text-ink-body'
@@ -271,7 +272,7 @@ export function CalendarView({
                               >
                                 {w.name}
                               </span>
-                              <span className="im-mono mt-1 block text-[10px] text-ink-secondary">
+                              <span className="im-mono mt-0.5 block text-[13px] text-ink-secondary">
                                 {w.type === 'rest'
                                   ? 'Rest'
                                   : w.distanceKm != null
@@ -283,7 +284,7 @@ export function CalendarView({
                             </span>
                           </div>
                           {w.coachNote && (
-                            <p className="mt-2.5 border-l border-mint pl-2.5 text-[11px] leading-snug text-ink-secondary">
+                            <p className="mt-2 hidden text-[12px] leading-snug text-ink-secondary sm:block">
                               {w.coachNote}
                             </p>
                           )}
@@ -300,7 +301,7 @@ export function CalendarView({
             })}
           </div>
 
-          <p className="mt-4 text-[11px] leading-relaxed text-ink-tertiary">
+          <p className="mt-4 hidden text-[13px] leading-relaxed text-ink-tertiary sm:block">
             Drag a session to another day to reschedule it. Completed sessions stay where they
             happened.
           </p>
@@ -430,7 +431,8 @@ export function CalendarView({
 
       {/* ---- the selected session ---- */}
       {selectedWorkout && (
-        <div className="mt-7">
+        // it opens under the week, so bring it to whoever tapped
+        <div key={selectedWorkout.id} ref={bringIntoView} className="mt-6 scroll-mt-20">
           <SectionHeading
             label="Selected session"
             action={
@@ -446,9 +448,8 @@ export function CalendarView({
       )}
 
       {/* ---- what the marks mean ---- */}
-      <div className="mt-9 border-t border-hairline pt-6">
-        <SectionHeading label="Reading the calendar" />
-        <ul className="mt-4 flex flex-wrap gap-x-7 gap-y-3">
+      <More label="What the marks mean" className="mt-6">
+        <ul className="flex flex-wrap gap-x-7 gap-y-3">
           {(
             [
               ['easy_run', 'Run'],
@@ -485,17 +486,21 @@ export function CalendarView({
             <StatusTag tone={sessionTone('rescheduled')}>Moved</StatusTag>
           </li>
         </ul>
-      </div>
+      </More>
 
-      <p className="mt-7 border-t border-hairline pt-5 text-[12px] leading-relaxed text-ink-tertiary">
-        Your coach writes the programme. You can move a session within your week and log what
-        actually happened — the prescription itself stays with your coach.{' '}
-        <Link href="/app/coach" className="text-ink-secondary underline underline-offset-4 hover:text-mint">
-          Ask for a change
+      <p className="mt-2 text-[14px] text-ink-secondary">
+        Something not working?{' '}
+        <Link href="/app/coach" className="font-semibold text-mint hover:underline">
+          Ask your coach for a change
         </Link>
       </p>
     </div>
   );
+}
+
+/** Stable, so it runs once when the panel mounts and never on a re-render. */
+function bringIntoView(el: HTMLDivElement | null) {
+  el?.scrollIntoView({ block: 'nearest' });
 }
 
 function NavButton({
@@ -512,7 +517,7 @@ function NavButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="flex size-9 shrink-0 items-center justify-center border border-hairline-strong text-[16px] text-ink-secondary transition-colors hover:border-mint hover:text-mint"
+      className="flex size-11 shrink-0 items-center justify-center rounded-xs bg-charcoal text-[18px] text-ink-secondary transition-colors hover:border-mint hover:text-mint"
     >
       {children}
     </button>

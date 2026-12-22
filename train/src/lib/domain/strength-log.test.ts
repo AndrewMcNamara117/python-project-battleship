@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cleanLogs, describeSet, isNewBest, liftHistory, parseReps, parseWeight, prescribedReps, volumeKg } from './strength-log.ts';
+import { cleanLogs, describeSet, isNewBest, liftHistory, parseReps, parseWeight, prescribedReps, summariseSets, volumeKg } from './strength-log.ts';
 import type { StrengthSession, StrengthSetLog } from './types.ts';
 
 const set = (over: Partial<StrengthSetLog> = {}): StrengthSetLog => ({ exerciseId: 'squat', setIndex: 0, reps: 5, weightKg: 80, rpe: 7, completed: true, ...over });
@@ -62,5 +62,9 @@ describe('summaries', () => {
     assert.equal(describeSet(set({ weightKg: 62.5, reps: 8 })), '62.5 kg × 8');
     assert.equal(describeSet(set({ weightKg: null, reps: 12 })), '12 reps');
     assert.equal(describeSet(set({ weightKg: null, reps: null })), 'done');
+  });
+  it('says identical sets once', () => {
+    assert.equal(summariseSets([set({ weightKg: 60, reps: 8 }), set({ weightKg: 60, reps: 8 })]), '2 × 60 kg × 8');
+    assert.equal(summariseSets([set({ weightKg: 60, reps: 8 }), set({ weightKg: 65, reps: 6 })]), '60 kg × 8, 65 kg × 6');
   });
 });

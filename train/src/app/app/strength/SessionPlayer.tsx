@@ -6,12 +6,13 @@ import { saveStrengthProgress } from '@/app/actions/training';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Field, ScaleInput, Textarea } from '@/components/ui/Field';
-import { Panel, PanelHeader } from '@/components/ui/Panel';
-import { formatDayMonth, formatDuration } from '@/lib/domain/dates';
+import { More } from '@/components/ui/More';
+import { Panel } from '@/components/ui/Panel';
+import { formatDuration } from '@/lib/domain/dates';
 import type { StrengthExercise, StrengthSetLog, StrengthTemplate } from '@/lib/domain/types';
-import { effortLabel } from '@/lib/domain/plain';
 import {
   describeSet,
+  summariseSets,
   isNewBest,
   parseReps,
   parseWeight,
@@ -29,7 +30,7 @@ interface SetKey {
  * STRENGTH SESSION PLAYER — built for runners, not for a gym floor.
  *
  * One exercise on screen at a time, sets ticked as they are done, a rest timer
- * that starts itself, and weight, reps and RPE captured per set, with last
+ * that starts itself and leaves when it is done, and weight, reps and RPE captured per set, with last
  * time's numbers offered so a repeat set is one tap. Progress saves to the server as
  * sets complete, so closing the app mid-session loses nothing.
  *
@@ -212,309 +213,256 @@ export function SessionPlayer({
     );
   }
 
+  const last = index === template.blocks.length - 1;
+  const prescription = [
+    `${block.sets} ${block.sets === 1 ? 'set' : 'sets'} of ${block.reps}`,
+    block.tempo ? `tempo ${block.tempo}` : null,
+    block.rpeTarget != null ? `effort ${block.rpeTarget}/10` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const volume = volumeKg(logs);
+
   return (
-    <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-      <div className="space-y-5">
-        {/* ---- progress ---- */}
-        <Panel className="p-6">
-          <div className="flex items-baseline justify-between gap-4">
-            <PanelHeader label={`${template.name} · ${doneSets} of ${totalSets} sets`} />
-            {complete && <Badge tone="green">Complete</Badge>}
-          </div>
-          {volumeKg(logs) > 0 && (
-            <p className="im-mono mt-3 text-[12px] text-ink-secondary">
-              {volumeKg(logs).toLocaleString('en-IE')} kg lifted so far
-            </p>
+    <div className="mx-auto max-w-[640px] space-y-4">
+      {/* ---- how far through ---- */}
+      <div>
+        <div className="flex items-baseline justify-between gap-4 text-[14px] text-ink-secondary">
+          <p>
+            {doneSets} of {totalSets} sets
+          </p>
+          {complete ? (
+            <Badge tone="green">Complete</Badge>
+          ) : (
+            volume > 0 && <p className="im-mono">{volume.toLocaleString('en-IE')} kg lifted</p>
           )}
-          <div className="mt-4 h-px w-full bg-steel">
-            <motion.div
-              className="h-px bg-mint"
-              initial={false}
-              animate={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }}
-              transition={{ duration: reduced ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }}
-            />
-          </div>
-        </Panel>
-
-        {/* ---- current exercise ---- */}
-        <AnimatePresence mode="wait">
+        </div>
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate">
           <motion.div
-            key={block.exerciseId}
-            initial={reduced ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? undefined : { opacity: 0, y: -10 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <Panel edge className="p-7 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <p className="im-micro">
-                  Exercise {index + 1} of {template.blocks.length}
-                </p>
-                <p className="im-micro text-[9px] capitalize">{exercise.category}</p>
-              </div>
-              <h2 className="im-display im-display-tight mt-3 text-[clamp(1.5rem,3.4vw,2.1rem)] text-ink">
-                {exercise.name}
-              </h2>
-              {MOVEMENT_PURPOSE[exercise.category] && (
-                <p className="mt-4 border-l-2 border-steel pl-4 text-[14px] leading-relaxed text-ink-body">
-                  {MOVEMENT_PURPOSE[exercise.category]}
-                </p>
-              )}
+            className="h-full rounded-full bg-mint"
+            initial={false}
+            animate={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }}
+            transition={{ duration: reduced ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </div>
+      </div>
 
-              <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-hairline pt-6 sm:grid-cols-4">
-                <Metric label="Sets" value={String(block.sets)} />
-                <Metric label="Reps" value={block.reps} />
-                {block.tempo && <Metric label="Tempo" value={block.tempo} />}
-                {block.rpeTarget != null && <Metric label="Effort" value={effortLabel(block.rpeTarget)} />}
-                {block.restSeconds != null && <Metric label="Rest" value={`${block.restSeconds}s`} />}
-              </dl>
+      {/* ---- current exercise ---- */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={block.exerciseId}
+          initial={reduced ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduced ? undefined : { opacity: 0, y: -10 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Panel className="p-5 sm:p-8">
+            <h2 className="im-display text-[1.5rem] text-ink">{exercise.name}</h2>
+            <p className="mt-1.5 text-[16px] text-ink-body">{prescription}</p>
+            {block.notes && <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{block.notes}</p>}
 
-              {/* video slot — labelled honestly rather than embedding a broken frame */}
-              <div className="mt-7 flex aspect-video items-center justify-center border border-hairline bg-slate">
-                {exercise.videoUrl ? (
+            {/* ---- the sets: one line each ---- */}
+            <div className={`mt-5 ${SET_ROW} text-[13px] text-ink-secondary`} aria-hidden>
+              <span>Set</span>
+              <span className="text-center">Kg</span>
+              <span className="text-center">Reps</span>
+              <span />
+            </div>
+            <ul className="mt-2 space-y-2">
+              {Array.from({ length: block.sets }, (_, i) => {
+                const key = { exerciseId: block.exerciseId, setIndex: i };
+                const entry = logAt(key);
+                const done = Boolean(entry?.completed);
+                const draft = drafts[draftKey(key)];
+                const offer = suggested(key, block.reps);
+                const edit = (part: 'weight' | 'reps', value: string) =>
+                  setDrafts((d) => ({ ...d, [draftKey(key)]: { ...d[draftKey(key)], [part]: value } }));
+                return (
+                  <li key={`${block.exerciseId}-${i}`}>
+                    <div className={SET_ROW}>
+                      <span className={`text-[16px] font-semibold ${done ? 'text-mint' : 'text-ink-body'}`}>
+                        {i + 1}
+                      </span>
+                      <SetInput
+                        inputMode="decimal"
+                        label={`Set ${i + 1} weight in kilos`}
+                        value={draft?.weight ?? entry?.weightKg?.toString() ?? ''}
+                        placeholder={offer.weightKg?.toString() ?? '–'}
+                        onChange={(v) => edit('weight', v)}
+                        onBlur={() => commitEdit(key, block.reps)}
+                      />
+                      <SetInput
+                        inputMode="numeric"
+                        label={`Set ${i + 1} reps`}
+                        value={draft?.reps ?? entry?.reps?.toString() ?? ''}
+                        placeholder={offer.reps?.toString() ?? '–'}
+                        onChange={(v) => edit('reps', v)}
+                        onBlur={() => commitEdit(key, block.reps)}
+                      />
+                      <button
+                        type="button"
+                        aria-pressed={done}
+                        aria-label={`Set ${i + 1} done`}
+                        onClick={() => toggleSet(key, block.rpeTarget, block.reps)}
+                        className={`h-12 w-12 rounded-xs text-[18px] font-bold transition-colors ${
+                          done ? 'bg-mint text-mint-deep' : 'bg-steel text-ink-secondary hover:text-mint'
+                        }`}
+                      >
+                        ✓
+                      </button>
+                    </div>
+                    {entry && isNewBest(entry, past?.best ?? null) && (
+                      <p className="mt-1 pl-12 text-[13px] font-semibold text-mint">New best</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            {inputError && (
+              <p role="alert" className="mt-3 text-[14px] font-semibold text-status-missed">
+                {inputError}
+              </p>
+            )}
+            {past?.last && (
+              <p className="mt-4 text-[14px] leading-relaxed text-ink-secondary">
+                Last time: {summariseSets(past.last.sets)}
+                {past.best && ` · Best: ${describeSet(past.best)}`}
+              </p>
+            )}
+
+            <More label="How to do it" className="mt-3 border-t border-hairline">
+              <div className="space-y-4 pb-2 text-[15px] leading-relaxed text-ink-body">
+                {MOVEMENT_PURPOSE[exercise.category] && <p>{MOVEMENT_PURPOSE[exercise.category]}</p>}
+                {exercise.cues.length > 0 && (
+                  <ul className="list-disc space-y-1 pl-5 marker:text-ink-tertiary">
+                    {exercise.cues.map((c) => (
+                      <li key={c}>{c}</li>
+                    ))}
+                  </ul>
+                )}
+                {exercise.videoUrl && (
                   <iframe
                     src={exercise.videoUrl}
                     title={`${exercise.name} demonstration`}
                     allow="accelerometer; encrypted-media; picture-in-picture"
                     allowFullScreen
-                    className="size-full"
+                    className="aspect-video w-full rounded-xs"
                   />
-                ) : (
-                  <p className="im-micro">Demonstration footage to come</p>
                 )}
-              </div>
-
-              {exercise.cues.length > 0 && (
-                <div className="mt-7 border-t border-hairline pt-6">
-                  <p className="im-micro">Coaching cues</p>
-                  <ul className="mt-3 space-y-2">
-                    {exercise.cues.map((c) => (
-                      <li key={c} className="flex gap-3 text-[14px] leading-relaxed text-ink-body">
-                        <span aria-hidden className="mt-2.5 block h-px w-4 shrink-0 bg-mint" />
-                        {c}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {block.notes && (
-                <p className="mt-5 border-l-2 border-mint bg-mint/5 px-5 py-3.5 text-[13px] leading-relaxed text-ink-body">
-                  {block.notes}
-                </p>
-              )}
-
-              <p className="mt-5 text-[12px] leading-relaxed text-ink-tertiary">
-                Leave two reps in reserve on every set. This session exists to make the running
-                possible — it is not the session to find a maximum in.
-              </p>
-
-              {/* ---- sets ---- */}
-              <div className="mt-8 border-t border-hairline pt-7">
-                <p className="im-micro">Log each set, then tick it</p>
-                {past?.last && (
-                  <p className="im-mono mt-3 text-[12px] leading-relaxed text-ink-secondary">
-                    Last time ({formatDayMonth(past.last.date)}): {past.last.sets.map(describeSet).join(' · ')}
-                    {past.best && <span className="block">Best: {describeSet(past.best)}</span>}
-                  </p>
-                )}
-                <ul className="mt-4 space-y-2.5">
-                  {Array.from({ length: block.sets }, (_, i) => {
-                    const key = { exerciseId: block.exerciseId, setIndex: i };
-                    const entry = logAt(key);
-                    const done = Boolean(entry?.completed);
-                    const draft = drafts[draftKey(key)];
-                    const offer = suggested(key, block.reps);
-                    const edit = (part: 'weight' | 'reps', value: string) =>
-                      setDrafts((d) => ({ ...d, [draftKey(key)]: { ...d[draftKey(key)], [part]: value } }));
-                    return (
-                      <li
-                        key={`${block.exerciseId}-${i}`}
-                        className={`rounded-xs border p-3 transition-colors ${
-                          done ? 'border-mint bg-mint/10' : 'border-hairline-strong'
-                        }`}
-                      >
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-ink-body">
-                            Set {i + 1}
-                          </span>
-                          <span className="im-mono text-[11px] text-ink-tertiary">
-                            {entry && isNewBest(entry, past?.best ?? null) ? (
-                              <span className="font-bold text-mint">New best</span>
-                            ) : done ? (
-                              `Effort ${entry?.rpe ?? block.rpeTarget ?? '—'}/10`
-                            ) : (
-                              `Target ${block.reps}`
-                            )}
-                          </span>
-                        </div>
-                        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
-                          <SetInput
-                            unit="kg"
-                            inputMode="decimal"
-                            label={`Set ${i + 1} weight in kilos`}
-                            value={draft?.weight ?? entry?.weightKg?.toString() ?? ''}
-                            placeholder={offer.weightKg?.toString() ?? '–'}
-                            onChange={(v) => edit('weight', v)}
-                            onBlur={() => commitEdit(key, block.reps)}
-                          />
-                          <SetInput
-                            unit="reps"
-                            inputMode="numeric"
-                            label={`Set ${i + 1} reps`}
-                            value={draft?.reps ?? entry?.reps?.toString() ?? ''}
-                            placeholder={offer.reps?.toString() ?? '–'}
-                            onChange={(v) => edit('reps', v)}
-                            onBlur={() => commitEdit(key, block.reps)}
-                          />
-                          <button
-                            type="button"
-                            aria-pressed={done}
-                            aria-label={`Set ${i + 1} done`}
-                            onClick={() => toggleSet(key, block.rpeTarget, block.reps)}
-                            className={`h-12 w-12 rounded-xs border text-[18px] font-bold transition-colors ${
-                              done
-                                ? 'border-mint bg-mint text-mint-deep'
-                                : 'border-hairline-strong text-ink-secondary hover:border-mint hover:text-mint'
-                            }`}
-                          >
-                            ✓
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {inputError && (
-                  <p role="alert" className="mt-3 text-[12px] font-bold text-status-missed">
-                    {inputError}
-                  </p>
-                )}
-                <p className="mt-3 text-[11px] leading-relaxed text-ink-tertiary">
-                  Grey numbers are a suggestion. Tick to use them, or type your own. Leave the weight empty for
-                  bodyweight.
+                <p className="text-ink-secondary">
+                  Finish each set feeling you had two reps left. Leave the weight empty for bodyweight.
                 </p>
               </div>
+            </More>
+          </Panel>
+        </motion.div>
+      </AnimatePresence>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-hairline pt-6">
-                <Button variant="quiet" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
-                  Previous
-                </Button>
-                {index < template.blocks.length - 1 ? (
-                  <Button onClick={() => setIndex((i) => i + 1)}>Next exercise</Button>
-                ) : (
-                  <Button onClick={finish} disabled={complete}>
-                    {complete ? 'Session complete' : 'Finish session'}
-                  </Button>
-                )}
-              </div>
-
-              {status && (
-                <p role="status" className="mt-4 text-[12px] font-bold text-mint">
-                  {status}
-                </p>
-              )}
-            </Panel>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      {/* ---- side rail ---- */}
-      <div className="space-y-5">
-        <Panel className="p-6">
-          <PanelHeader label="Rest timer" />
-          <p
-            className={`im-mono mt-5 text-[clamp(2.4rem,6vw,3rem)] font-extrabold leading-none ${
-              restLeft === 0 ? 'text-mint' : ''
-            }`}
-            role="timer"
-            aria-live="polite"
-          >
-            {restLeft == null ? '—' : restLeft === 0 ? 'GO' : formatDuration(restLeft)}
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            {[60, 90, 120, 180].map((s) => (
-              <Button key={s} variant="ghost" size="sm" onClick={() => setRestLeft(s)}>
-                {s}s
-              </Button>
-            ))}
-            {restLeft != null && (
-              <Button variant="quiet" size="sm" onClick={() => setRestLeft(null)}>
-                Stop
-              </Button>
+      {/* ---- asked once, at the end, when there is an answer ---- */}
+      {last && (
+        <Panel className="space-y-5 p-5 sm:p-8">
+          <div>
+            <p className="im-micro">How hard was the session?</p>
+            <div className="mt-3">
+              <ScaleInput
+                value={logs.at(-1)?.rpe ?? block.rpeTarget ?? 7}
+                onChange={(v) => setLogs(logs.map((l, i) => (i === logs.length - 1 ? { ...l, rpe: v } : l)))}
+                lowLabel="Easy"
+                highLabel="Maximal"
+                ariaLabel="Session rate of perceived exertion"
+              />
+            </div>
+          </div>
+          <Field label="Note for your coach">
+            {(p) => (
+              <Textarea
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Anything that felt off, or easy."
+                {...p}
+              />
             )}
-          </div>
-          <p className="mt-4 text-[11px] leading-relaxed text-ink-tertiary">
-            Starts on its own when you tick a set with a prescribed rest.
-          </p>
+          </Field>
         </Panel>
+      )}
 
-        <Panel className="p-6">
-          <PanelHeader label="How hard was the session?" />
-          <div className="mt-5">
-            <ScaleInput
-              value={logs.at(-1)?.rpe ?? block.rpeTarget ?? 7}
-              onChange={(v) => {
-                const next = logs.map((l, i) => (i === logs.length - 1 ? { ...l, rpe: v } : l));
-                setLogs(next);
-              }}
-              lowLabel="Easy"
-              highLabel="Maximal"
-              ariaLabel="Session rate of perceived exertion"
-            />
-          </div>
-        </Panel>
+      <div className="flex gap-3">
+        {index > 0 && (
+          <Button variant="ghost" size="lg" onClick={() => setIndex((i) => i - 1)}>
+            Back
+          </Button>
+        )}
+        {last ? (
+          <Button size="lg" className="flex-1" onClick={finish} disabled={complete}>
+            {complete ? 'Session complete' : 'Finish session'}
+          </Button>
+        ) : (
+          <Button size="lg" className="flex-1" onClick={() => setIndex((i) => i + 1)}>
+            Next exercise
+          </Button>
+        )}
+      </div>
+      <p role="status" className="min-h-5 text-center text-[13px] text-ink-secondary">
+        {status}
+      </p>
 
-        <Panel className="p-6">
-          <PanelHeader label="Notes for your coach" />
-          <div className="mt-4">
-            <Field label="" >
-              {(p) => (
-                <Textarea
-                  rows={4}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Anything that felt off, anything that felt easy."
-                  {...p}
-                />
-              )}
-            </Field>
-          </div>
-        </Panel>
-
-        <Panel className="p-6">
-          <PanelHeader label="Session plan" />
-          <ol className="mt-4 space-y-2.5">
+      <Panel className="px-5 py-1.5">
+        <More label={`All exercises (${index + 1} of ${template.blocks.length})`}>
+          <ol className="pb-2">
             {template.blocks.map((b, i) => {
-              const ex = byId.get(b.exerciseId);
               const setsDone = logs.filter((l) => l.exerciseId === b.exerciseId && l.completed).length;
               return (
                 <li key={b.exerciseId}>
                   <button
                     type="button"
                     onClick={() => setIndex(i)}
-                    className={`flex w-full items-center justify-between gap-3 py-1.5 text-left text-[13px] transition-colors ${
-                      i === index ? 'text-mint' : 'text-ink-secondary hover:text-ink-body'
+                    className={`flex min-h-11 w-full items-center justify-between gap-3 text-left text-[15px] transition-colors ${
+                      i === index ? 'font-semibold text-ink' : 'text-ink-secondary hover:text-ink-body'
                     }`}
                   >
-                    <span className="truncate">{ex?.name ?? 'Exercise'}</span>
-                    <span className="im-mono shrink-0 text-[11px] text-ink-tertiary">
-                      {setsDone}/{b.sets}
+                    <span className="truncate">{byId.get(b.exerciseId)?.name ?? 'Exercise'}</span>
+                    <span className={`im-mono shrink-0 ${setsDone >= b.sets ? 'text-mint' : ''}`}>
+                      {setsDone >= b.sets ? '✓' : `${setsDone}/${b.sets}`}
                     </span>
                   </button>
                 </li>
               );
             })}
           </ol>
-        </Panel>
-      </div>
+        </More>
+      </Panel>
+
+      {/* ---- rest: only while resting, above the bottom bar ---- */}
+      {restLeft != null && (
+        <div className="fixed inset-x-4 bottom-[84px] z-50 mx-auto flex max-w-[480px] items-center justify-between gap-3 rounded-md bg-steel px-5 py-2.5 shadow-lg lg:bottom-6">
+          <p role="timer" className="text-[15px] text-ink-body">
+            {restLeft === 0 ? 'Rest over' : 'Rest'}{' '}
+            <span className="im-mono ml-1 text-[20px] font-bold text-ink">
+              {restLeft === 0 ? '' : formatDuration(restLeft)}
+            </span>
+          </p>
+          <div className="flex gap-1">
+            {restLeft > 0 && (
+              <Button variant="quiet" size="sm" onClick={() => setRestLeft((t) => (t ?? 0) + 30)}>
+                +30s
+              </Button>
+            )}
+            <Button variant="quiet" size="sm" onClick={() => setRestLeft(null)}>
+              {restLeft === 0 ? 'Close' : 'Skip'}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
+const SET_ROW = 'grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_3rem] items-center gap-2.5';
+
 /** 16px text on purpose: anything smaller makes iPhones zoom the page on focus. */
 function SetInput({
-  unit,
   label,
   inputMode,
   value,
@@ -522,7 +470,6 @@ function SetInput({
   onChange,
   onBlur,
 }: {
-  unit: string;
   label: string;
   inputMode: 'decimal' | 'numeric';
   value: string;
@@ -531,30 +478,16 @@ function SetInput({
   onBlur: () => void;
 }) {
   return (
-    <span className="relative block">
-      <input
-        aria-label={label}
-        inputMode={inputMode}
-        autoComplete="off"
-        maxLength={8}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onBlur}
-        className="im-mono h-12 w-full rounded-xs border border-hairline-strong bg-slate pl-2.5 pr-8 text-[16px] tracking-normal font-bold text-ink placeholder:text-ink-tertiary focus:border-mint focus:outline-none"
-      />
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] text-ink-tertiary">
-        {unit}
-      </span>
-    </span>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="im-micro">{label}</dt>
-      <dd className="im-mono mt-2 text-[15px] font-extrabold text-ink">{value}</dd>
-    </div>
+    <input
+      aria-label={label}
+      inputMode={inputMode}
+      autoComplete="off"
+      maxLength={8}
+      value={value}
+      placeholder={placeholder}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
+      className="im-mono h-12 w-full rounded-xs border border-transparent bg-slate px-2 text-center text-[17px] font-semibold text-ink placeholder:text-ink-tertiary focus:border-mint focus:outline-none"
+    />
   );
 }

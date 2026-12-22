@@ -64,8 +64,8 @@ export default async function ProgrammesPage({
     <AppPage>
       <PageHeader
         eyebrow="Programmes"
-        title="Build the block once."
-        lead="A programme is blocks, weeks and the sessions in them. Build it once, assign it to as many athletes as you like — each one gets their own independent copy, and editing this never touches theirs."
+        title="Programmes"
+        lead="Build one once and assign it to anyone. Each athlete gets their own copy."
         action={<Badge tone="neutral">{templates.length} programmes</Badge>}
       />
 

@@ -4,9 +4,10 @@ import { AppHeader, SectionHeading } from '@/components/forge/AppHeader';
 import { ForgeLine } from '@/components/forge/ForgeLine';
 import { MetricCard } from '@/components/forge/MetricCard';
 import { ProgressRing } from '@/components/forge/ProgressRing';
-import { HeartRateChart, PaceChart } from '@/components/charts/TrainingCharts';
+import { HeartRateChart, MileageChart, PaceChart } from '@/components/charts/TrainingCharts';
 import { Rise } from '@/components/motion/Rise';
 import { StatusTag, adherenceTone } from '@/components/ui/StatusTag';
+import { More } from '@/components/ui/More';
 import { Panel } from '@/components/ui/Panel';
 import { loadAthleteContext } from '@/lib/app-data';
 import { TrainingLoad } from '@/components/charts/TrainingLoad';
@@ -59,27 +60,26 @@ export default async function ProgressPage() {
 
   const verdict =
     ctx.stats.blockAdherencePct >= 85 && trending > 1
-      ? 'Yes. Volume is building and you are completing what was set.'
+      ? 'Your distance is building and you are completing the plan.'
       : ctx.stats.blockAdherencePct >= 85
-        ? 'Yes. You are completing what was set — volume is holding steady by design.'
+        ? 'You are completing the plan, and your distance is steady.'
         : ctx.stats.blockAdherencePct >= 65
-          ? 'Mostly. The sessions you are doing are landing; the gaps are what to close.'
-          : 'Not yet. Too much of the programme is going unlogged to build on.';
+          ? 'The sessions you do are landing. Close the gaps.'
+          : 'Too much of the plan is going unlogged to build on yet.';
 
   return (
     <AppPage>
       <AppHeader
         eyebrow="Last 12 weeks"
-        title="Is the work adding up?"
-        lead={verdict}
-        figure={{ value: `${ctx.stats.blockAdherencePct}%`, label: 'of the plan completed' }}
+        title="Progress"
+        answer={verdict}
       />
 
       {/* ---- the four figures ---- */}
-      <div className="mt-7 grid min-w-0 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-6 grid min-w-0 grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         <Rise>
           <MetricCard
-            label="Volume completed"
+            label="Distance"
             value={totalKm}
             decimals={0}
             suffix={units === 'metric' ? 'km' : 'mi'}
@@ -101,7 +101,7 @@ export default async function ProgressPage() {
 
         <Rise delay={40}>
           <MetricCard
-            label="Adherence"
+            label="Plan done"
             value={ctx.stats.blockAdherencePct}
             suffix="%"
             meter={ctx.stats.blockAdherencePct / 100}
@@ -121,7 +121,7 @@ export default async function ProgressPage() {
 
         <Rise delay={80}>
           <MetricCard
-            label="Consistency"
+            label="Active weeks"
             value={ctx.stats.consistencyPct}
             suffix="%"
             meter={ctx.stats.consistencyPct / 100}
@@ -160,13 +160,23 @@ export default async function ProgressPage() {
         </Rise>
       </div>
 
-      {/* ---- training load ---- */}
-      <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+      {/* the one chart everybody asks for */}
+      <Rise>
+        <Panel className="mt-4 p-5 sm:p-7">
+          <MileageChart data={buckets} height={200} />
+        </Panel>
+      </Rise>
+
+      <Rise>
+        <div className="mt-4">
+          <PersonalRecords activities={activities} units={ctx.profile.units} hrefFor={(a) => `/app/activities/${a}`} />
+        </div>
+      </Rise>
+
+      <More label="Training load, long runs and strength" className="mt-4 border-t border-hairline">
+      <div className="grid min-w-0 gap-5">
         <Rise delay={40}>
           <TrainingLoad load={ctx.stats.load} audience="athlete" />
-        </Rise>
-        <Rise delay={60}>
-          <PersonalRecords activities={activities} units={ctx.profile.units} hrefFor={(a) => `/app/activities/${a}`} />
         </Rise>
       </div>
 
@@ -257,7 +267,9 @@ export default async function ProgressPage() {
         </Rise>
       </div>
 
-      {/* ---- the two trends that need a real axis ---- */}
+      </More>
+
+      <More label="Pace, heart rate and every week" className="border-t border-hairline">
       <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-2">
         <Rise>
           <Panel className="h-full p-5 sm:p-7">
@@ -311,10 +323,8 @@ export default async function ProgressPage() {
         </Panel>
       </Rise>
 
-      <p className="mt-6 text-[11px] leading-relaxed text-ink-tertiary">
-        Wellbeing trends from your weekly check-ins are on the check-in screen, where they sit
-        beside the answers that explain them.
-      </p>
+      </More>
+
     </AppPage>
   );
 }

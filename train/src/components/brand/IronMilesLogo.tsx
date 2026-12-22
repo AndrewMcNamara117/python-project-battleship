@@ -79,11 +79,11 @@ export function IronMilesLogo({
       <IronMilesMark height={markHeight} priority={priority} />
       {wordmark && (
         <span className="leading-none">
-          <span className="block text-[13px] font-bold uppercase tracking-[0.22em] text-ink-body">
+          <span className="im-wordmark block whitespace-nowrap text-[13px] font-bold uppercase tracking-[0.22em] text-ink-body">
             Iron <span className="text-mint">Miles</span>
           </span>
           {sub && (
-            <span className="mt-1.5 block text-[9px] font-bold uppercase tracking-[0.3em] text-ink-secondary">
+            <span className="im-wordmark mt-1.5 block text-[9px] font-bold uppercase tracking-[0.3em] text-ink-secondary">
               {sub}
             </span>
           )}

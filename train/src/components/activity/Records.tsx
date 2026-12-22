@@ -45,8 +45,7 @@ export function PersonalRecords({
         <p className="mt-3 text-[13px] text-ink-secondary">None yet.</p>
       )}
       <p className="mt-4 text-[11px] leading-relaxed text-ink-tertiary">
-        The fastest stretch of each distance inside any imported run — a quick 5K in the middle of a long run counts.
-        Found from watch files only; runs imported before records existed, and typed logs, are not included.
+        Your fastest stretch at each distance, from imported watch files.
       </p>
     </Panel>
   );
